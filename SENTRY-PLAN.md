@@ -33,7 +33,7 @@ VSCode Extension with core logic isolated in `diffprompt-core` package; exposes 
 - [x] 3. Implement the `extractFileContext` function in `promptGenerator.ts` to read file contents from the workspace and attach them to the diff structure.
 - [x] 4. Implement the `generateStructuredPrompt` function using the local template engine to combine diffs and file context into a final prompt string.
 - [x] 5. Add unit tests for `extractFileContext` and `generateStructuredPrompt` to verify file reading and template rendering logic.
-- [ ] 6. Integrate local LLM client wrapper to execute prompts via Ollama/llama.cpp without external APIs.
+- [x] 6. Integrate local LLM client wrapper to execute prompts via Ollama/llama.cpp without external APIs.
 - [ ] 7. Build SQLite-based tracker to store prompt/response pairs linked to git hashes and file paths.
 - [ ] 8. Develop "Apply Suggestion" command that parses AI response, validates code structure, and applies changes via VSCode `WorkspaceEdit`.
 - [ ] 9. Implement VSCode UI: Status bar indicator, Quick Pick menu for prompt history, and inline diff view for suggestions.

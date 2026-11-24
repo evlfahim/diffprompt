@@ -41,10 +41,16 @@ export {
 // LLM Client
 export {
   LlmClient,
+  LlmError,
   createLlmClient,
+  createOllamaClient,
+  createLlamaCppClient,
   type LlmResponse,
   type LlmStreamChunk,
   type LlmClientConfig,
+  type LlmClientOptions,
+  type LlmBackend,
+  type LlmErrorCode,
 } from './llmClient';
 
 // Prompt Tracker

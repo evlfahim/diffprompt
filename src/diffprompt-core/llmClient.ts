@@ -183,18 +183,19 @@ class OllamaBackend {
 
     const body = this.buildGenerateBody(prompt, systemPrompt);
 
-    const response = await this.fetchWithTimeout(
+    const response = await fetchWithTimeout(
       `${this.config.baseUrl}/api/generate`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal,
-      }
+      },
+      this.config.timeout ?? 60000
     );
 
     if (!response.ok) {
-      throw this.handleHttpError(response);
+      throw handleHttpError(response);
     }
 
     const data = await response.json() as {
@@ -228,18 +229,19 @@ class OllamaBackend {
   ): AsyncGenerator<LlmStreamChunk, void, unknown> {
     const body = this.buildGenerateStreamBody(prompt, systemPrompt);
 
-    const response = await this.fetchWithTimeout(
+    const response = await fetchWithTimeout(
       `${this.config.baseUrl}/api/generate`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal,
-      }
+      },
+      this.config.timeout ?? 60000
     );
 
     if (!response.ok) {
-      throw this.handleHttpError(response);
+      throw handleHttpError(response);
     }
 
     if (!response.body) {
@@ -308,9 +310,10 @@ class OllamaBackend {
    */
   async isAvailable(): Promise<boolean> {
     try {
-      const response = await this.fetchWithTimeout(
+      const response = await fetchWithTimeout(
         `${this.config.baseUrl}/api/tags`,
-        { method: 'GET' }
+        { method: 'GET' },
+        this.config.timeout ?? 60000
       );
       return response.ok;
     } catch {
@@ -322,9 +325,10 @@ class OllamaBackend {
    * List available models.
    */
   async listModels(): Promise<string[]> {
-    const response = await this.fetchWithTimeout(
+    const response = await fetchWithTimeout(
       `${this.config.baseUrl}/api/tags`,
-      { method: 'GET' }
+      { method: 'GET' },
+      this.config.timeout ?? 60000
     );
 
     if (!response.ok) {
@@ -398,18 +402,19 @@ class LlamaCppBackend {
 
     const body = this.buildCompletionBody(prompt, systemPrompt);
 
-    const response = await this.fetchWithTimeout(
+    const response = await fetchWithTimeout(
       `${this.config.baseUrl}/completion`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal,
-      }
+      },
+      this.config.timeout ?? 60000
     );
 
     if (!response.ok) {
-      throw this.handleHttpError(response);
+      throw handleHttpError(response);
     }
 
     const data = await response.json() as {
@@ -444,18 +449,19 @@ class LlamaCppBackend {
   ): AsyncGenerator<LlmStreamChunk, void, unknown> {
     const body = this.buildCompletionStreamBody(prompt, systemPrompt);
 
-    const response = await this.fetchWithTimeout(
+    const response = await fetchWithTimeout(
       `${this.config.baseUrl}/completion`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal,
-      }
+      },
+      this.config.timeout ?? 60000
     );
 
     if (!response.ok) {
-      throw this.handleHttpError(response);
+      throw handleHttpError(response);
     }
 
     if (!response.body) {
@@ -518,9 +524,10 @@ class LlamaCppBackend {
    */
   async isAvailable(): Promise<boolean> {
     try {
-      const response = await this.fetchWithTimeout(
+      const response = await fetchWithTimeout(
         `${this.config.baseUrl}/health`,
-        { method: 'GET' }
+        { method: 'GET' },
+        this.config.timeout ?? 60000
       );
       return response.ok;
     } catch {
@@ -592,6 +599,18 @@ async function fetchWithTimeout(
       signal: controller.signal,
     });
     return response;
+  } catch (error) {
+    if (originalSignal?.aborted) {
+      throw new LlmError('Request was aborted', 'TIMEOUT', undefined, false);
+    }
+    if (controller.signal.aborted) {
+      throw new LlmError(`Request timed out after ${timeout}ms`, 'TIMEOUT', undefined, true);
+    }
+    const message = error instanceof Error ? error.message : String(error);
+    if (/ECONNREFUSED|fetch failed|ENOTFOUND|ECONNRESET/i.test(message)) {
+      throw new LlmError(`Connection refused: ${message}`, 'CONNECTION_REFUSED', undefined, true);
+    }
+    throw new LlmError(message, 'UNKNOWN', undefined, false);
   } finally {
     clearTimeout(timeoutId);
   }
