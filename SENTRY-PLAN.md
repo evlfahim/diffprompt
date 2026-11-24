@@ -29,7 +29,7 @@ VSCode Extension with core logic isolated in `diffprompt-core` package; exposes 
 
 ## Steps
 - [x] 1. Scaffold VSCode extension with TypeScript, configure build pipeline, and verify hello-world activation.
-- [ ] 2. Implement `diffprompt-core` package with git diff parser and semantic diff utility using `diff-match-patch` and local embeddings.
+- [x] 2. Implement `diffprompt-core` package with git diff parser and semantic diff utility using `diff-match-patch` and local embeddings.
 - [ ] 3. Create prompt generator module that extracts file context, diffs, and generates structured LLM prompts using a local template engine.
 - [ ] 4. Integrate local LLM client wrapper to execute prompts via Ollama/llama.cpp without external APIs.
 - [ ] 5. Build SQLite-based tracker to store prompt/response pairs linked to git hashes and file paths.

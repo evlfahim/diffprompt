@@ -78,7 +78,18 @@ export function generatePrompt(
     includeFileContext = true,
     maxContextLines = 50,
     includeCommitMessage = false,
+    includeFileHistory = false,
   } = config;
+
+  // Build resolved config with defaults applied
+  const resolvedConfig: PromptConfig = {
+    systemPrompt,
+    userPromptTemplate,
+    includeFileContext,
+    maxContextLines,
+    includeCommitMessage,
+    includeFileHistory,
+  };
 
   const gitDiff = parseGitDiff(rawDiff);
   const diffSummary = getDiffSummary(gitDiff);
@@ -112,7 +123,7 @@ export function generatePrompt(
     systemPrompt,
     userPrompt,
     gitDiff,
-    config,
+    config: resolvedConfig,
     timestamp: new Date(),
     diffSummary,
   };
@@ -210,12 +221,11 @@ function renderTemplate(
 ): string {
   let result = template;
 
-  // Replace simple variables
+  // Replace simple variables, using DEFAULT_SUMMARY_PLACEHOLDER for undefined
   for (const [key, value] of Object.entries(variables)) {
     const placeholder = `{{${key}}}`;
-    if (value !== undefined) {
-      result = result.split(placeholder).join(value);
-    }
+    const replacement = value ?? DEFAULT_SUMMARY_PLACEHOLDER;
+    result = result.split(placeholder).join(replacement);
   }
 
   // Handle conditional blocks: {{#if name}}...{{/if}}
@@ -226,6 +236,9 @@ function renderTemplate(
       return value ? body : '';
     }
   );
+
+  // Replace any remaining {{...}} placeholders with the default
+  result = result.replace(/\{\{(\w+)\}\}/g, DEFAULT_SUMMARY_PLACEHOLDER);
 
   return result;
 }

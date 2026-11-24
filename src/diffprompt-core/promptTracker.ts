@@ -226,7 +226,11 @@ export class PromptTracker {
     this.initialize();
 
     const stmt = this.db.prepare(`
-      SELECT * FROM prompt_responses ORDER BY timestamp DESC
+      SELECT id, git_hash as gitHash, file_path as filePath,
+        system_prompt as systemPrompt, user_prompt as userPrompt,
+        full_prompt as fullPrompt, response, model,
+        diff_summary as diffSummary, timestamp, metadata
+      FROM prompt_responses ORDER BY timestamp DESC
     `);
 
     return stmt.all() as StoredPromptResponse[];
@@ -239,7 +243,11 @@ export class PromptTracker {
     this.initialize();
 
     const stmt = this.db.prepare(`
-      SELECT * FROM prompt_responses WHERE git_hash = ?
+      SELECT id, git_hash as gitHash, file_path as filePath,
+        system_prompt as systemPrompt, user_prompt as userPrompt,
+        full_prompt as fullPrompt, response, model,
+        diff_summary as diffSummary, timestamp, metadata
+      FROM prompt_responses WHERE git_hash = ?
       ORDER BY timestamp DESC
     `);
 
@@ -253,7 +261,11 @@ export class PromptTracker {
     this.initialize();
 
     const stmt = this.db.prepare(`
-      SELECT * FROM prompt_responses WHERE file_path = ?
+      SELECT id, git_hash as gitHash, file_path as filePath,
+        system_prompt as systemPrompt, user_prompt as userPrompt,
+        full_prompt as fullPrompt, response, model,
+        diff_summary as diffSummary, timestamp, metadata
+      FROM prompt_responses WHERE file_path = ?
       ORDER BY timestamp DESC
     `);
 
@@ -267,7 +279,11 @@ export class PromptTracker {
     this.initialize();
 
     const stmt = this.db.prepare(`
-      SELECT * FROM prompt_responses WHERE model = ?
+      SELECT id, git_hash as gitHash, file_path as filePath,
+        system_prompt as systemPrompt, user_prompt as userPrompt,
+        full_prompt as fullPrompt, response, model,
+        diff_summary as diffSummary, timestamp, metadata
+      FROM prompt_responses WHERE model = ?
       ORDER BY timestamp DESC
     `);
 
@@ -284,7 +300,11 @@ export class PromptTracker {
     this.initialize();
 
     const stmt = this.db.prepare(`
-      SELECT * FROM prompt_responses
+      SELECT id, git_hash as gitHash, file_path as filePath,
+        system_prompt as systemPrompt, user_prompt as userPrompt,
+        full_prompt as fullPrompt, response, model,
+        diff_summary as diffSummary, timestamp, metadata
+      FROM prompt_responses
       WHERE timestamp >= ? AND timestamp <= ?
       ORDER BY timestamp DESC
     `);
@@ -299,7 +319,11 @@ export class PromptTracker {
     this.initialize();
 
     const stmt = this.db.prepare(`
-      SELECT * FROM prompt_responses
+      SELECT id, git_hash as gitHash, file_path as filePath,
+        system_prompt as systemPrompt, user_prompt as userPrompt,
+        full_prompt as fullPrompt, response, model,
+        diff_summary as diffSummary, timestamp, metadata
+      FROM prompt_responses
       WHERE full_prompt LIKE ? OR response LIKE ?
       ORDER BY timestamp DESC
     `);
