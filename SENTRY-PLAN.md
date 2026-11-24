@@ -43,4 +43,4 @@ VSCode Extension with core logic isolated in `diffprompt-core` package; exposes 
 - [x] 13. Create integration test script that simulates a git diff, generates a prompt, calls mock LLM, and verifies apply logic.
 - [x] 14. Package extension into `.vsix`, verify installation in a fresh VSCode instance.
 - [x] 15. Write comprehensive README with usage examples, configuration docs, and troubleshooting.
-- [ ] 16. Document plugin architecture, export `diffprompt-core` API, and provide instructions for CLI usage or third-party integrations.
+- [x] 16. Document plugin architecture, export `diffprompt-core` API, and provide instructions for CLI usage or third-party integrations.
