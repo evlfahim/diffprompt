@@ -238,3 +238,71 @@ describe('PromptTracker', () => {
     // Should not throw after close
   });
 });
+
+describe('PromptTracker persistence & date range', () => {
+  const sampleDiff = `diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1 +1 @@
+-old
++new
+`;
+
+  it('filters by date range', () => {
+    const tracker = new PromptTracker({ inMemory: true });
+    tracker.initialize();
+    const prompt = generatePrompt(sampleDiff);
+    tracker.store(prompt, 'r', 'h1', 'src/a.ts', 'm');
+    const all = tracker.getByDateRange('2000-01-01T00:00:00.000Z', '2100-01-01T00:00:00.000Z');
+    expect(all).toHaveLength(1);
+    const none = tracker.getByDateRange('2100-01-01T00:00:00.000Z', '2200-01-01T00:00:00.000Z');
+    expect(none).toHaveLength(0);
+    tracker.close();
+  });
+
+  it('persists to a file-backed database', () => {
+    const fs = require('fs');
+    const os = require('os');
+    const path = require('path');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'diffprompt-tracker-'));
+    const dbPath = path.join(tmpDir, 'tracker.db');
+    try {
+      const t1 = new PromptTracker({ dbPath });
+      t1.initialize();
+      const prompt = generatePrompt(sampleDiff);
+      const stored = t1.store(prompt, 'persisted', 'h1', 'src/a.ts', 'm', { key: 'value' });
+      t1.close();
+
+      const t2 = new PromptTracker({ dbPath });
+      const retrieved = t2.getById(stored.id);
+      expect(retrieved).not.toBeNull();
+      expect(retrieved!.response).toBe('persisted');
+      expect(retrieved!.metadata).toBe(JSON.stringify({ key: 'value' }));
+      t2.close();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('round-trips metadata through store/getById', () => {
+    const tracker = new PromptTracker({ inMemory: true });
+    tracker.initialize();
+    const prompt = generatePrompt(sampleDiff);
+    const stored = tracker.store(prompt, 'r', 'h1', 'src/a.ts', 'm', { tags: ['x', 'y'] });
+    const retrieved = tracker.getById(stored.id);
+    expect(JSON.parse(retrieved!.metadata!)).toEqual({ tags: ['x', 'y'] });
+    tracker.close();
+  });
+
+  it('stores pending prompt and updates it with a response', () => {
+    const tracker = new PromptTracker({ inMemory: true });
+    tracker.initialize();
+    const prompt = generatePrompt(sampleDiff);
+    const pending = tracker.storePending(prompt, 'h1', 'src/a.ts');
+    tracker.updateResponse(pending.id, 'final response', 'llama3');
+    const retrieved = tracker.getById(pending.id);
+    expect(retrieved!.response).toBe('final response');
+    expect(retrieved!.model).toBe('llama3');
+    tracker.close();
+  });
+});
