@@ -22,6 +22,7 @@ export {
   generateMinimalPrompt,
   generateDetailedPrompt,
   generatePromptFromWorkspace,
+  generateStructuredPrompt,
   extractFileContext,
   readWorkspaceFile,
   type PromptConfig,

@@ -6,6 +6,7 @@ import {
   generatePrompt,
   generateMinimalPrompt,
   generateDetailedPrompt,
+  generateStructuredPrompt,
   type PromptConfig,
   type GeneratedPrompt,
   type FileContentMap,
@@ -475,5 +476,463 @@ describe('GeneratedPrompt structure', () => {
     expect(result.config.maxContextLines).toBe(25);
     expect(result.config.includeCommitMessage).toBe(true);
     expect(result.config.language).toBe('javascript');
+  });
+});
+
+describe('generateStructuredPrompt', () => {
+  it('generates a structured prompt with file context', () => {
+    const fileContents: FileContentMap = {
+      'src/app.ts': 'console.log("hello");\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-console.log("hello");
++console.log("world");
+`,
+      fileContents
+    );
+
+    expect(result).toBeDefined();
+    expect(result.prompt).toContain('Git Diff Analysis Request');
+    expect(result.prompt).toContain('File Context');
+    expect(result.prompt).toContain('src/app.ts');
+    expect(result.prompt).toContain('console.log("hello")');
+  });
+
+  it('generates a structured prompt without file context when map is empty', () => {
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new
+`
+    );
+
+    expect(result).toBeDefined();
+    expect(result.prompt).toContain('Git Diff Analysis Request');
+    expect(result.prompt).toContain('No file content available for context');
+  });
+
+  it('respects config options', () => {
+    const fileContents: FileContentMap = {
+      'src/app.ts': 'const x = 1;\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-const x = 1;
++const x = 2;
+`,
+      fileContents,
+      { includeFileContext: false, includeCommitMessage: false }
+    );
+
+    expect(result.prompt).not.toContain('File Context');
+    expect(result.prompt).not.toContain('Commit Message');
+  });
+
+  it('includes commit message when provided', () => {
+    const fileContents: FileContentMap = {
+      'src/app.ts': 'const x = 1;\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-const x = 1;
++const x = 2;
+`,
+      fileContents,
+      { includeCommitMessage: true },
+      'Fix bug in app'
+    );
+
+    expect(result.prompt).toContain('Commit Message');
+    expect(result.prompt).toContain('Fix bug in app');
+  });
+
+  it('uses custom system prompt', () => {
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new
+`,
+      {},
+      { systemPrompt: 'You are a security expert.' }
+    );
+
+    expect(result.prompt).toContain('You are a security expert.');
+    expect(result.systemPrompt).toBe('You are a security expert.');
+  });
+
+  it('uses custom user prompt template', () => {
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new
+`,
+      {},
+      { userPromptTemplate: 'Custom template: {{diffs}}' }
+    );
+
+    expect(result.userPrompt).toContain('Custom template:');
+    expect(result.userPrompt).toContain('src/app.ts');
+    // The custom template replaces the default, so default headers are not present
+    expect(result.userPrompt).not.toContain('Git Diff Analysis Request');
+  });
+
+  it('stores the git diff in the result', () => {
+    const rawDiff = `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new
+`;
+    const result = generateStructuredPrompt(rawDiff);
+
+    expect(result.gitDiff.rawDiff).toBe(rawDiff);
+    expect(result.gitDiff.files).toHaveLength(1);
+  });
+
+  it('stores the diff summary', () => {
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new
+`
+    );
+
+    expect(result.diffSummary).toContain('src/app.ts');
+    expect(result.diffSummary).toContain('+1');
+    expect(result.diffSummary).toContain('-1');
+  });
+
+  it('stores the timestamp', () => {
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new
+`
+    );
+
+    expect(result.timestamp).toBeInstanceOf(Date);
+  });
+
+  it('stores the config used', () => {
+    const config: PromptConfig = {
+      systemPrompt: 'Custom system',
+      includeFileContext: false,
+      maxContextLines: 30,
+      includeCommitMessage: true,
+      language: 'python',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new
+`,
+      {},
+      config
+    );
+
+    expect(result.config.systemPrompt).toBe('Custom system');
+    expect(result.config.includeFileContext).toBe(false);
+    expect(result.config.maxContextLines).toBe(30);
+    expect(result.config.includeCommitMessage).toBe(true);
+    expect(result.config.language).toBe('python');
+  });
+
+  it('handles multiple files with context', () => {
+    const fileContents: FileContentMap = {
+      'src/a.ts': 'export const A = 1;\n',
+      'src/b.ts': 'export const B = 2;\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1 +1 @@
+-export const A = 1;
++export const A = 2;
+diff --git a/src/b.ts b/src/b.ts
+--- a/src/b.ts
++++ b/src/b.ts
+@@ -1 +1 @@
+-export const B = 2;
++export const B = 3;
+`,
+      fileContents
+    );
+
+    expect(result.prompt).toContain('src/a.ts');
+    expect(result.prompt).toContain('src/b.ts');
+    expect(result.prompt).toContain('export const A');
+    expect(result.prompt).toContain('export const B');
+  });
+
+  it('handles renamed files', () => {
+    const fileContents: FileContentMap = {
+      'src/old.ts': 'old content\n',
+      'src/new.ts': 'new content\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/old.ts b/src/new.ts
+--- a/src/old.ts
++++ b/src/new.ts
+@@ -1 +1 @@
+-old content
++new content
+`,
+      fileContents
+    );
+
+    expect(result.prompt).toContain('src/old.ts → src/new.ts');
+  });
+
+  it('handles binary files gracefully', () => {
+    const result = generateStructuredPrompt(
+      `diff --git a/image.png b/image.png
+Binary files a/image.png and b/image.png differ
+`
+    );
+
+    expect(result.prompt).toContain('Binary file changed');
+  });
+
+  it('handles empty diff', () => {
+    const result = generateStructuredPrompt('');
+
+    expect(result).toBeDefined();
+    expect(result.gitDiff.files).toHaveLength(0);
+    expect(result.prompt).toContain('Git Diff Analysis Request');
+  });
+
+  it('uses custom language for syntax highlighting', () => {
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.py b/src/app.py
+--- a/src/app.py
++++ b/src/app.py
+@@ -1 +1 @@
+-old
++new
+`,
+      {},
+      { language: 'python' }
+    );
+
+    expect(result.prompt).toContain('```python');
+  });
+
+  it('returns a complete GeneratedPrompt object', () => {
+    const fileContents: FileContentMap = {
+      'src/app.ts': 'console.log("hello");\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new
+`,
+      fileContents,
+      { systemPrompt: 'System prompt', includeCommitMessage: true },
+      'Commit msg'
+    );
+
+    // Verify all required fields exist
+    expect(result.prompt).toBeDefined();
+    expect(result.systemPrompt).toBe('System prompt');
+    expect(result.userPrompt).toBeDefined();
+    expect(result.gitDiff).toBeDefined();
+    expect(result.config).toBeDefined();
+    expect(result.timestamp).toBeDefined();
+    expect(result.diffSummary).toBeDefined();
+
+    // Verify prompt contains both system and user portions
+    expect(result.prompt).toContain(result.systemPrompt);
+    expect(result.prompt).toContain(result.userPrompt);
+    expect(result.prompt).toContain('---');
+  });
+
+  it('respects maxContextLines setting', () => {
+    const fileContents: FileContentMap = {
+      'src/app.ts':
+        'line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1,10 +1,10 @@
+ line 1
+-line 2
++modified 2
+ line 3
+ line 4
+ line 5
+ line 6
+ line 7
+ line 8
+ line 9
+-line 10
++modified 10
+`,
+      fileContents,
+      { maxContextLines: 20 }
+    );
+
+    // With maxContextLines=20, all ranges should merge into one block
+    const lineBlocks = result.prompt.match(/Lines \d+-\d+:/g);
+    expect(lineBlocks).toHaveLength(1);
+    expect(lineBlocks![0]).toContain('Lines 1-11:');
+  });
+
+  it('highlights changed lines with > prefix in context', () => {
+    const fileContents: FileContentMap = {
+      'src/app.ts': 'line 1\nline 2 changed\nline 3\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1,3 +1,3 @@
+ line 1
+-line 2
++line 2 changed
+ line 3
+`,
+      fileContents
+    );
+
+    expect(result.prompt).toContain('> 2: line 2 changed');
+  });
+
+  it('shows unmodified lines with space prefix in context', () => {
+    const fileContents: FileContentMap = {
+      'src/app.ts': 'line 1\nline 2\nline 3\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1,3 +1,3 @@
+ line 1
+-line 2
++line 2 changed
+ line 3
+`,
+      fileContents
+    );
+
+    expect(result.prompt).toContain('  1: line 1');
+  });
+
+  it('merges overlapping context ranges', () => {
+    const fileContents: FileContentMap = {
+      'src/app.ts':
+        'line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1,10 +1,10 @@
+ line 1
+-line 2
++modified 2
+ line 3
+ line 4
+ line 5
+ line 6
+ line 7
+ line 8
+ line 9
+-line 10
++modified 10
+`,
+      fileContents,
+      { maxContextLines: 20 }
+    );
+
+    const lineBlocks = result.prompt.match(/Lines \d+-\d+:/g);
+    expect(lineBlocks).toHaveLength(1);
+  });
+
+  it('works with default config (no config provided)', () => {
+    const fileContents: FileContentMap = {
+      'src/app.ts': 'console.log("hello");\n',
+    };
+
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new
+`,
+      fileContents
+    );
+
+    expect(result).toBeDefined();
+    expect(result.systemPrompt).toBe(
+      'You are a helpful coding assistant. Analyze the provided git diff and suggest improvements to the code. Provide your response as a structured diff or code changes that can be applied directly.'
+    );
+    expect(result.config.includeFileContext).toBe(true);
+    expect(result.config.maxContextLines).toBe(50);
+  });
+
+  it('prompt contains the full diff section', () => {
+    const result = generateStructuredPrompt(
+      `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new
+`
+    );
+
+    expect(result.prompt).toContain('### src/app.ts');
+    expect(result.prompt).toContain('```typescript');
+    expect(result.prompt).toContain('- old');
+    expect(result.prompt).toContain('+ new');
+    expect(result.prompt).toContain('```');
   });
 });

@@ -446,6 +446,28 @@ function renderTemplate(
 }
 
 /**
+ * Generate a structured LLM prompt from a git diff, file context, and config.
+ *
+ * This is the main public API for structured prompt generation. It combines
+ * the raw diff, file context, and optional metadata (commit message, file history)
+ * into a single structured prompt string using the local template engine.
+ *
+ * @param rawDiff - Raw git diff output string
+ * @param fileContents - Map of file paths to their full content for context
+ * @param config - Configuration options for prompt generation
+ * @param commitMessage - Optional git commit message to include
+ * @returns A GeneratedPrompt object with system prompt, user prompt, and metadata
+ */
+export function generateStructuredPrompt(
+  rawDiff: string,
+  fileContents: FileContentMap = {},
+  config: PromptConfig = {},
+  commitMessage?: string
+): GeneratedPrompt {
+  return generatePrompt(rawDiff, config, commitMessage, fileContents);
+}
+
+/**
  * Generate a minimal prompt with just the diff (no extra context).
  */
 export function generateMinimalPrompt(rawDiff: string): GeneratedPrompt {
