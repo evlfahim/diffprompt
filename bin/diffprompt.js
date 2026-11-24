@@ -3,9 +3,9 @@
  * DiffPrompt CLI
  *
  * Usage:
- *   diffprompt generate [--workspace <dir>] [--system <prompt>] [--max-context <n>]
+ *   diffprompt generate [--workspace <dir>] [--system <prompt>] [--max-context <n>] [--no-context]
  *   diffprompt run [--workspace <dir>] [--model <name>] [--backend ollama|llama-cpp]
- *                  [--base-url <url>] [--db <path>] [--apply]
+ *                  [--base-url <url>] [--db <path>] [--max-context <n>] [--apply]
  *   diffprompt history [--db <path>] [--limit <n>] [--json]
  *   diffprompt export [--db <path>] [--out <file>]
  *   diffprompt import <file> [--db <path>]
@@ -21,6 +21,76 @@ const { execSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const CORE = path.join(ROOT, 'diffprompt-core', 'dist', 'index.js');
+
+const HELP = {
+  _: `DiffPrompt CLI
+
+Commands:
+  generate          Generate a structured prompt from the current git diff
+  run               Generate a prompt and send it to a local LLM (Ollama/llama.cpp)
+  history           Show stored prompt/response pairs
+  export            Export history to a JSON file
+  import <file>     Import history from a JSON file
+  semantic-diff     Compare two prompt files semantically
+
+Run \`diffprompt <command> --help\` for command-specific options.`,
+  generate: `Usage: diffprompt generate [options]
+
+Generate a structured LLM prompt from the current git diff.
+
+Options:
+  --workspace <dir>   Git repository to inspect (default: cwd)
+  --system <prompt>   Override the system prompt
+  --max-context <n>   Max file-context lines per file (default: 50)
+  --no-context        Exclude file context from the prompt
+  -h, --help          Show this help`,
+  run: `Usage: diffprompt run [options]
+
+Generate a prompt and send it to a local LLM (Ollama/llama.cpp).
+
+Options:
+  --workspace <dir>   Git repository to inspect (default: cwd)
+  --model <name>      Model name (default: llama3)
+  --backend <name>    ollama (default) or llama-cpp
+  --base-url <url>    LLM endpoint (default: http://localhost:11434 for ollama,
+                      http://localhost:8080 for llama-cpp)
+  --db <path>         SQLite database path (default: ~/.diffprompt/diffprompt.db)
+  --max-context <n>   Max file-context lines per file (default: 50)
+  --system <prompt>   Override the system prompt
+  --apply             Apply the AI suggestion to files in the workspace
+  -h, --help          Show this help`,
+  history: `Usage: diffprompt history [options]
+
+Show stored prompt/response pairs.
+
+Options:
+  --db <path>   SQLite database path (default: ~/.diffprompt/diffprompt.db)
+  --limit <n>   Show only the most recent n entries
+  --json        Output as JSON
+  -h, --help    Show this help`,
+  export: `Usage: diffprompt export [options]
+
+Export history to a JSON file.
+
+Options:
+  --db <path>   SQLite database path (default: ~/.diffprompt/diffprompt.db)
+  --out <file>  Output file (default: ./diffprompt-history.json)
+  -h, --help    Show this help`,
+  import: `Usage: diffprompt import <file> [options]
+
+Import history from a JSON file.
+
+Options:
+  --db <path>   SQLite database path (default: ~/.diffprompt/diffprompt.db)
+  -h, --help    Show this help`,
+  'semantic-diff': `Usage: diffprompt semantic-diff <old-file> <new-file> [options]
+
+Compare two prompt files semantically.
+
+Options:
+  --threshold <n>   Similarity threshold (default: 0.1)
+  -h, --help        Show this help`,
+};
 
 function loadCore() {
   if (!fs.existsSync(CORE)) {
@@ -82,25 +152,71 @@ function defaultDbPath() {
   return path.join(os.homedir(), '.diffprompt', 'diffprompt.db');
 }
 
+function parseMaxContext(value) {
+  if (value === undefined) return 50;
+  const n = Number(value);
+  if (Number.isNaN(n) || !Number.isFinite(n) || n < 0) {
+    fail(`--max-context must be a non-negative number, got: ${value}`);
+  }
+  return n;
+}
+
+function readFileClean(file, label) {
+  try {
+    return fs.readFileSync(file, 'utf-8');
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      console.error(`Error: ${label} not found: ${file}`);
+    } else if (err.code === 'EACCES') {
+      console.error(`Error: ${label} is not readable: ${file}`);
+    } else {
+      console.error(`Error: could not read ${label}: ${file} (${err.message})`);
+    }
+    process.exit(1);
+  }
+}
+
+function fail(msg) {
+  console.error(`Error: ${msg}`);
+  process.exit(1);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const command = args._[0];
+
+  // Help handling: any command with --help/-h prints help and exits 0.
+  const wantsHelp = args.help || args.h;
+  if (command === undefined || command === 'help' || command === '--help' || command === '-h') {
+    console.log(HELP._);
+    process.exit(0);
+  }
+  if (wantsHelp) {
+    if (HELP[command]) {
+      console.log(HELP[command]);
+      process.exit(0);
+    }
+    console.error(`Unknown command: ${command}`);
+    console.error(`Run \`diffprompt --help\` for usage.`);
+    process.exit(1);
+  }
+
   const core = loadCore();
 
   switch (command) {
     case 'generate': {
       const workspace = path.resolve(args.workspace || process.cwd());
+      if (!fs.existsSync(workspace)) fail(`workspace not found: ${workspace}`);
       const rawDiff = getGitDiff(workspace);
       if (!rawDiff.trim()) {
-        console.error('No git diff found (no staged, unstaged, or HEAD changes).');
-        process.exit(1);
+        fail('No git diff found (no staged, unstaged, or HEAD changes).');
       }
       const gitDiff = core.parseGitDiff(rawDiff);
       const fileContents = core.extractFileContext(gitDiff, workspace);
       const generated = core.generateStructuredPrompt(rawDiff, fileContents, {
         systemPrompt: args.system,
         includeFileContext: args['no-context'] ? false : true,
-        maxContextLines: args['max-context'] ? Number(args['max-context']) : 50,
+        maxContextLines: parseMaxContext(args['max-context']),
       });
       console.log(generated.prompt);
       break;
@@ -108,17 +224,17 @@ async function main() {
 
     case 'run': {
       const workspace = path.resolve(args.workspace || process.cwd());
+      if (!fs.existsSync(workspace)) fail(`workspace not found: ${workspace}`);
       const rawDiff = getGitDiff(workspace);
       if (!rawDiff.trim()) {
-        console.error('No git diff found.');
-        process.exit(1);
+        fail('No git diff found.');
       }
       const gitHash = getGitHash(workspace);
       const gitDiff = core.parseGitDiff(rawDiff);
       const fileContents = core.extractFileContext(gitDiff, workspace);
       const generated = core.generateStructuredPrompt(rawDiff, fileContents, {
         systemPrompt: args.system,
-        maxContextLines: args['max-context'] ? Number(args['max-context']) : 50,
+        maxContextLines: parseMaxContext(args['max-context']),
       });
       const backend = args.backend === 'llama-cpp' ? 'llama-cpp' : 'ollama';
       const client = backend === 'llama-cpp'
@@ -149,7 +265,11 @@ async function main() {
         for (const [p, c] of Object.entries(fileContents)) contents[p] = c;
         const updated = core.applySuggestionToContents(contents, parsed);
         for (const [p, content] of Object.entries(updated)) {
-          const target = path.join(workspace, p);
+          const target = path.resolve(workspace, p);
+          if (!target.startsWith(workspace + path.sep) && target !== workspace) {
+            console.error(`Refusing to write outside workspace: ${p}`);
+            process.exit(1);
+          }
           fs.mkdirSync(path.dirname(target), { recursive: true });
           fs.writeFileSync(target, content);
           console.log(`Applied suggestion to ${p}`);
@@ -186,8 +306,7 @@ async function main() {
     case 'export': {
       const dbPath = args.db || defaultDbPath();
       if (!fs.existsSync(dbPath)) {
-        console.error('No history found (database does not exist).');
-        process.exit(1);
+        fail('No history found (database does not exist).');
       }
       const tracker = new core.PromptTracker({ dbPath });
       tracker.initialize();
@@ -205,10 +324,15 @@ async function main() {
         console.error('Usage: diffprompt import <file> [--db <path>]');
         process.exit(1);
       }
-      const entries = JSON.parse(fs.readFileSync(file, 'utf-8'));
+      const raw = readFileClean(file, 'import file');
+      let entries;
+      try {
+        entries = JSON.parse(raw);
+      } catch (err) {
+        fail(`import file is not valid JSON: ${err.message}`);
+      }
       if (!Array.isArray(entries)) {
-        console.error('Import file must contain a JSON array of entries.');
-        process.exit(1);
+        fail('Import file must contain a JSON array of entries.');
       }
       const dbPath = args.db || defaultDbPath();
       fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -226,32 +350,17 @@ async function main() {
         console.error('Usage: diffprompt semantic-diff <old-file> <new-file> [--threshold <n>]');
         process.exit(1);
       }
-      const oldText = fs.readFileSync(oldFile, 'utf-8');
-      const newText = fs.readFileSync(newFile, 'utf-8');
-      const threshold = args.threshold ? Number(args.threshold) : 0.1;
+      const oldText = readFileClean(oldFile, 'old file');
+      const newText = readFileClean(newFile, 'new file');
+      const threshold = args.threshold !== undefined ? Number(args.threshold) : 0.1;
+      if (Number.isNaN(threshold)) fail(`--threshold must be a number, got: ${args.threshold}`);
       console.log(core.describeSemanticDiff(oldText, newText, threshold));
       break;
     }
 
-    case undefined:
-    case 'help':
-    case '--help':
-    case '-h':
-      console.log(`DiffPrompt CLI
-
-Commands:
-  generate          Generate a structured prompt from the current git diff
-  run               Generate a prompt and send it to a local LLM (Ollama/llama.cpp)
-  history           Show stored prompt/response pairs
-  export            Export history to a JSON file
-  import <file>     Import history from a JSON file
-  semantic-diff     Compare two prompt files semantically
-
-Run \`diffprompt <command> --help\` for command-specific options.`);
-      break;
-
     default:
       console.error(`Unknown command: ${command}`);
+      console.error(`Run \`diffprompt --help\` for usage.`);
       process.exit(1);
   }
 }

@@ -34,6 +34,39 @@ export interface TrackerConfig {
 /**
  * Tracker for storing and querying prompt/response pairs.
  */
+
+function validateImportEntry(entry: any, index: number): StoredPromptResponse {
+  const where = `entry at index ${index}`;
+  if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+    throw new Error(`Invalid import ${where}: expected an object`);
+  }
+  const requiredStrings = ['id', 'gitHash', 'filePath', 'systemPrompt', 'userPrompt', 'fullPrompt', 'response', 'model', 'diffSummary', 'timestamp'] as const;
+  for (const key of requiredStrings) {
+    if (typeof entry[key] !== 'string') {
+      throw new Error(`Invalid import ${where}: missing or non-string field "${key}"`);
+    }
+  }
+  if (entry.metadata !== null && entry.metadata !== undefined && typeof entry.metadata !== 'string') {
+    throw new Error(`Invalid import ${where}: "metadata" must be a string or null`);
+  }
+  if (Number.isNaN(Date.parse(entry.timestamp))) {
+    throw new Error(`Invalid import ${where}: "timestamp" is not a valid date: ${entry.timestamp}`);
+  }
+  return {
+    id: entry.id,
+    gitHash: entry.gitHash,
+    filePath: entry.filePath,
+    systemPrompt: entry.systemPrompt,
+    userPrompt: entry.userPrompt,
+    fullPrompt: entry.fullPrompt,
+    response: entry.response,
+    model: entry.model,
+    diffSummary: entry.diffSummary,
+    timestamp: entry.timestamp,
+    metadata: entry.metadata ?? null,
+  };
+}
+
 export class PromptTracker {
   private db: ReturnType<typeof Database>;
   private initialized = false;
@@ -398,6 +431,8 @@ export class PromptTracker {
   importAll(entries: StoredPromptResponse[]): void {
     this.initialize();
 
+    const validated = entries.map((entry, i) => validateImportEntry(entry, i));
+
     const stmt = this.db.prepare(`
       INSERT OR REPLACE INTO prompt_responses (
         id, git_hash, file_path, system_prompt, user_prompt,
@@ -423,7 +458,7 @@ export class PromptTracker {
       }
     });
 
-    insertMany(entries);
+    insertMany(validated);
   }
 
   /**
