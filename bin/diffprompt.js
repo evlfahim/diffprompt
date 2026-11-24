@@ -338,7 +338,12 @@ async function main() {
       fs.mkdirSync(path.dirname(dbPath), { recursive: true });
       const tracker = new core.PromptTracker({ dbPath });
       tracker.initialize();
-      tracker.importAll(entries);
+      try {
+        tracker.importAll(entries);
+      } catch (err) {
+        tracker.close();
+        fail(`Import rejected: ${err.message}`);
+      }
       tracker.close();
       console.log(`Imported ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} into ${dbPath}`);
       break;

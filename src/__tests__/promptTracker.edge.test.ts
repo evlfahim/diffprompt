@@ -125,3 +125,54 @@ describe('PromptTracker edge cases', () => {
     expect(tracker.getByGitHash('h1')).toHaveLength(1);
   });
 });
+
+describe('importAll validation', () => {
+  let tracker: PromptTracker;
+  beforeEach(() => {
+    tracker = new PromptTracker({ inMemory: true });
+    tracker.initialize();
+  });
+  afterEach(() => tracker.close());
+
+  const valid = () => {
+    const prompt = generatePrompt(sampleDiff);
+    return tracker.store(prompt, 'r', 'h1', 'src/a.ts', 'm');
+  };
+
+  it('rejects non-object entries', () => {
+    expect(() => tracker.importAll([null as any])).toThrow(/Invalid import/);
+    expect(() => tracker.importAll(['x' as any])).toThrow(/Invalid import/);
+    expect(() => tracker.importAll([[1] as any])).toThrow(/Invalid import/);
+  });
+
+  it('rejects entries missing required string fields', () => {
+    const e = valid() as any;
+    delete e.response;
+    expect(() => tracker.importAll([e])).toThrow(/"response"/);
+  });
+
+  it('rejects non-string required fields', () => {
+    const e = valid() as any;
+    e.gitHash = 42;
+    expect(() => tracker.importAll([e])).toThrow(/"gitHash"/);
+  });
+
+  it('rejects invalid timestamp', () => {
+    const e = valid() as any;
+    e.timestamp = 'not-a-date';
+    expect(() => tracker.importAll([e])).toThrow(/timestamp/);
+  });
+
+  it('rejects non-string metadata', () => {
+    const e = valid() as any;
+    e.metadata = { foo: 1 };
+    expect(() => tracker.importAll([e])).toThrow(/metadata/);
+  });
+
+  it('rejects the whole batch atomically and stores nothing', () => {
+    const good = valid();
+    const bad = { ...good, id: 'bad', response: 123 } as any;
+    expect(() => tracker.importAll([good, bad])).toThrow();
+    expect(tracker.count()).toBe(1); // only the original stored entry
+  });
+});
