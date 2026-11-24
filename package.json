@@ -16,7 +16,8 @@
     "onCommand:diffprompt.showHistory",
     "onCommand:diffprompt.exportHistory",
     "onCommand:diffprompt.importHistory",
-    "onCommand:diffprompt.semanticDiff"
+    "onCommand:diffprompt.semanticDiff",
+    "onCommand:diffprompt.runPrompt"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -55,6 +56,11 @@
         "command": "diffprompt.semanticDiff",
         "title": "Semantic Diff for Prompts",
         "description": "Compare two prompts semantically to detect behavioral changes"
+      },
+      {
+        "command": "diffprompt.runPrompt",
+        "title": "Run Prompt via LLM",
+        "description": "Generate a prompt from the current git diff and send it to the configured LLM"
       }
     ],
     "menus": {
@@ -86,6 +92,10 @@
         {
           "command": "diffprompt.semanticDiff",
           "when": "true"
+        },
+        {
+          "command": "diffprompt.runPrompt",
+          "when": "true"
         }
       ]
     },
@@ -111,6 +121,30 @@
           "type": "string",
           "default": "http://localhost:11434",
           "description": "URL of the local Ollama instance"
+        },
+        "diffprompt.backend": {
+          "type": "string",
+          "enum": [
+            "ollama",
+            "llama-cpp"
+          ],
+          "default": "ollama",
+          "description": "LLM backend to use"
+        },
+        "diffprompt.llamaCppUrl": {
+          "type": "string",
+          "default": "http://localhost:8080",
+          "description": "URL of the local llama.cpp server"
+        },
+        "diffprompt.maxTokens": {
+          "type": "number",
+          "default": 2048,
+          "description": "Maximum tokens to generate"
+        },
+        "diffprompt.temperature": {
+          "type": "number",
+          "default": 0.7,
+          "description": "Sampling temperature"
         }
       }
     },
