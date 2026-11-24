@@ -1,0 +1,32 @@
+{
+  "name": "diffprompt-core",
+  "version": "0.1.0",
+  "description": "Core library for DiffPrompt: git diff parsing, prompt generation, semantic diff, local LLM client, and prompt/response tracking.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node ../scripts/build-core.js",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "diff-match-patch": "^1.0.5"
+  },
+  "peerDependencies": {
+    "better-sqlite3": "^13.2.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

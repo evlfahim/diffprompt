@@ -197,10 +197,26 @@ The core library is intentionally decoupled from VSCode: it operates on raw stri
 npm run compile        # type-check + esbuild bundle
 npm run watch          # watch mode
 npm run package        # production (minified) build
+npm run build:core     # build the standalone diffprompt-core package
 npm test               # Jest unit tests (217+ tests)
 npm run test:integration  # end-to-end pipeline test (temp git repo + mock LLM)
 npm run lint           # ESLint
 ```
+
+## CLI
+
+DiffPrompt ships a CLI that wraps the core package:
+
+```bash
+npm run build:core
+node bin/diffprompt.js help
+```
+
+See [docs/CLI.md](docs/CLI.md) for the full command reference.
+
+## Third-party integrations
+
+The core logic is exported as a standalone package (`diffprompt-core`) with no VSCode dependency. See [docs/INTEGRATION.md](docs/INTEGRATION.md) for library usage examples and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the architecture overview.
 
 ### Testing
 

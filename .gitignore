@@ -31,3 +31,4 @@ __pycache__/
 .DS_Store
 .integration-core.cjs
 .vscode-test/
+diffprompt-core/dist/

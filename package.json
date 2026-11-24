@@ -189,7 +189,9 @@
     "lint": "eslint src",
     "test": "jest --config jest.config.js",
     "pretest": "npm run compile",
-    "test:integration": "node scripts/integration-test.js"
+    "test:integration": "node scripts/integration-test.js",
+    "build:core": "node scripts/build-core.js",
+    "cli": "node bin/diffprompt.js"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.1",
@@ -216,5 +218,8 @@
     "type": "git",
     "url": "https://github.com/diffprompt/diffprompt.git"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "bin": {
+    "diffprompt": "bin/diffprompt.js"
+  }
 }
