@@ -46,5 +46,5 @@ VSCode Extension with core logic isolated in `diffprompt-core` package; exposes 
 - [x] 16. Document plugin architecture, export `diffprompt-core` API, and provide instructions for CLI usage or third-party integrations.
 - [x] 17. Fix CLI --help handling and usage errors so all commands print help and exit 0, with clean errors for missing/unreadable files
 - [x] 18. Validate imported JSON entries and reject malformed records before storing
-- [ ] 19. Validate --max-context as a number and reject NaN/non-numeric values
+- [x] 19. Validate --max-context as a number and reject NaN/non-numeric values
 - [ ] 20. Constrain --apply file paths to the workspace and reject path traversal before writing

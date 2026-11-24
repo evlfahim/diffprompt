@@ -155,8 +155,8 @@ function defaultDbPath() {
 function parseMaxContext(value) {
   if (value === undefined) return 50;
   const n = Number(value);
-  if (Number.isNaN(n) || !Number.isFinite(n) || n < 0) {
-    fail(`--max-context must be a non-negative number, got: ${value}`);
+  if (Number.isNaN(n) || !Number.isFinite(n) || !Number.isInteger(n) || n < 0) {
+    fail(`--max-context must be a non-negative integer, got: ${value}`);
   }
   return n;
 }

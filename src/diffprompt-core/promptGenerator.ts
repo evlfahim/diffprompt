@@ -176,6 +176,18 @@ export function generatePrompt(
     language = 'typescript',
   } = config;
 
+  if (
+    typeof maxContextLines !== 'number' ||
+    !Number.isFinite(maxContextLines) ||
+    Number.isNaN(maxContextLines) ||
+    !Number.isInteger(maxContextLines) ||
+    maxContextLines < 0
+  ) {
+    throw new Error(
+      `maxContextLines must be a non-negative integer, got: ${maxContextLines}`
+    );
+  }
+
   // Build resolved config with defaults applied
   const resolvedConfig: PromptConfig = {
     systemPrompt,

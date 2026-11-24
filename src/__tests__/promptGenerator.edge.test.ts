@@ -155,3 +155,25 @@ Binary files a/img.png and b/img.png differ
     expect(readWorkspaceFile(tmpDir, 'nope.ts')).toBe('');
   });
 });
+
+describe('maxContextLines validation', () => {
+  it('rejects NaN', () => {
+    expect(() => generatePrompt(sampleDiff, { maxContextLines: NaN })).toThrow(/maxContextLines/);
+  });
+  it('rejects non-finite', () => {
+    expect(() => generatePrompt(sampleDiff, { maxContextLines: Infinity })).toThrow(/maxContextLines/);
+  });
+  it('rejects negative', () => {
+    expect(() => generatePrompt(sampleDiff, { maxContextLines: -1 })).toThrow(/maxContextLines/);
+  });
+  it('rejects non-integer', () => {
+    expect(() => generatePrompt(sampleDiff, { maxContextLines: 1.5 })).toThrow(/maxContextLines/);
+  });
+  it('rejects non-number', () => {
+    expect(() => generatePrompt(sampleDiff, { maxContextLines: 'abc' as any })).toThrow(/maxContextLines/);
+  });
+  it('accepts zero', () => {
+    const r = generatePrompt(sampleDiff, { maxContextLines: 0 });
+    expect(r.config.maxContextLines).toBe(0);
+  });
+});
