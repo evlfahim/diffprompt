@@ -21,8 +21,12 @@ export {
   generatePrompt,
   generateMinimalPrompt,
   generateDetailedPrompt,
+  generatePromptFromWorkspace,
+  extractFileContext,
+  readWorkspaceFile,
   type PromptConfig,
   type GeneratedPrompt,
+  type FileContentMap,
 } from './promptGenerator';
 
 // Semantic Diff

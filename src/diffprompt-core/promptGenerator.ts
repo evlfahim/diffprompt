@@ -56,6 +56,77 @@ export interface FileContentMap {
   [filePath: string]: string;
 }
 
+/**
+ * Read file content from the filesystem given a workspace root and file path.
+ *
+ * @param workspaceRoot - Absolute path to the workspace root directory.
+ * @param filePath - Relative file path within the workspace.
+ * @returns The file content string, or empty string if the file cannot be read.
+ */
+export function readWorkspaceFile(
+  workspaceRoot: string,
+  filePath: string
+): string {
+  const fs = require('fs');
+  const path = require('path');
+  const fullPath = path.join(workspaceRoot, filePath);
+
+  try {
+    return fs.readFileSync(fullPath, 'utf-8');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Extract file contents from the workspace for all files referenced in a git diff.
+ *
+ * Reads each file's content from the workspace filesystem and returns a map
+ * of file paths to their full content, suitable for use in prompt generation.
+ *
+ * @param gitDiff - Parsed git diff object containing file metadata.
+ * @param workspaceRoot - Absolute path to the workspace root directory.
+ * @returns A FileContentMap mapping file paths to their content.
+ */
+export function extractFileContext(
+  gitDiff: GitDiff,
+  workspaceRoot: string
+): FileContentMap {
+  const fileContents: FileContentMap = {};
+
+  for (const file of gitDiff.files) {
+    if (file.isBinary) continue;
+
+    // Try the new path first (current state of the file), fall back to old path
+    const content = readWorkspaceFile(workspaceRoot, file.newPath)
+      || readWorkspaceFile(workspaceRoot, file.oldPath);
+
+    if (content) {
+      fileContents[file.newPath] = content;
+      if (file.isRenamed) {
+        fileContents[file.oldPath] = content;
+      }
+    }
+  }
+
+  return fileContents;
+}
+
+/**
+ * Extract file contents from the workspace for a specific file path.
+ *
+ * @param workspaceRoot - Absolute path to the workspace root directory.
+ * @param filePath - Relative file path within the workspace.
+ * @returns The file content string, or empty string if the file cannot be read.
+ * @deprecated Use readWorkspaceFile instead.
+ */
+export function extractFileContextForPath(
+  workspaceRoot: string,
+  filePath: string
+): string {
+  return readWorkspaceFile(workspaceRoot, filePath);
+}
+
 const DEFAULT_SYSTEM_PROMPT =
   'You are a helpful coding assistant. Analyze the provided git diff and suggest improvements to the code. Provide your response as a structured diff or code changes that can be applied directly.';
 
@@ -158,6 +229,30 @@ export function generatePrompt(
     timestamp: new Date(),
     diffSummary,
   };
+}
+
+/**
+ * Generate a structured LLM prompt from a git diff, automatically reading
+ * file context from the workspace filesystem.
+ *
+ * This is a convenience wrapper around generatePrompt that calls extractFileContext
+ * to populate file contents from disk.
+ *
+ * @param rawDiff - Raw git diff output string
+ * @param workspaceRoot - Absolute path to the workspace root directory
+ * @param config - Configuration options for prompt generation
+ * @param commitMessage - Optional git commit message to include
+ */
+export function generatePromptFromWorkspace(
+  rawDiff: string,
+  workspaceRoot: string,
+  config: PromptConfig = {},
+  commitMessage?: string
+): GeneratedPrompt {
+  const gitDiff = parseGitDiff(rawDiff);
+  const fileContents = extractFileContext(gitDiff, workspaceRoot);
+
+  return generatePrompt(rawDiff, config, commitMessage, fileContents);
 }
 
 /**

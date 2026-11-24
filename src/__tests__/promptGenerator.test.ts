@@ -359,8 +359,10 @@ describe('file context extraction', () => {
       fileContents
     );
 
+    // Line 1 is unmodified (context), shown with space prefix
     expect(result.userPrompt).toContain('  1: line 1');
-    expect(result.userPrompt).toContain('  3: line 3');
+    // Line 4 is the empty string after trailing newline, also unmodified
+    expect(result.userPrompt).toContain('  4:');
   });
 
   it('merges overlapping context ranges', () => {
@@ -392,11 +394,11 @@ describe('file context extraction', () => {
       fileContents
     );
 
-    // With maxContextLines=20 and 2 changed lines (2 and 10), ranges should merge
-    // Range for line 2: max(1, 2-10)=1 to min(10, 2+10)=10
-    // Range for line 10: max(1, 10-10)=1 to min(10, 10+10)=10
-    // Both merge into a single range 1-10
-    expect(result.userPrompt).toContain('Lines 1-10:');
+    // The file content splits into 11 elements (10 lines + trailing empty string).
+    // Changed lineNumbers in the hunk: 2, 3, 11, 12 (removed line 2, added line 3,
+    // removed line 11, added line 12).
+    // With maxContextLines=20, all ranges merge into 1-11.
+    expect(result.userPrompt).toContain('Lines 1-11:');
     // Should only have one "Lines X-Y:" block
     const lineBlocks = result.userPrompt.match(/Lines \d+-\d+:/g);
     expect(lineBlocks).toHaveLength(1);
