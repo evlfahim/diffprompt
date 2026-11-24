@@ -5,6 +5,9 @@
  * and applies them to file contents. Pure logic — no VSCode dependency.
  */
 
+import * as path from 'path';
+import * as fs from 'fs';
+
 export interface SuggestionEdit {
   /** Workspace-relative file path */
   path: string;
@@ -177,4 +180,48 @@ export function applySuggestionToContents(
     result[edit.path] = applyEditToContent(current, edit);
   }
   return result;
+}
+
+/**
+ * Resolve a workspace-relative path and guarantee it stays inside the workspace.
+ * Throws an Error with a descriptive message if the path is absolute, contains
+ * parent traversal, or resolves outside the workspace (including via symlinks).
+ */
+export function resolveWorkspacePath(workspace: string, relPath: string): string {
+  if (!relPath || !relPath.trim()) {
+    throw new Error('Edit has empty path');
+  }
+  const p = relPath.trim();
+  if (p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p)) {
+    throw new Error(`Path must be relative: ${p}`);
+  }
+  if (p.split(/[\\/]/).includes('..')) {
+    throw new Error(`Path must not contain '..': ${p}`);
+  }
+  const absWorkspace = path.resolve(workspace);
+  let realWorkspace = absWorkspace;
+  try {
+    realWorkspace = fs.realpathSync(absWorkspace);
+  } catch {
+    // workspace may not exist yet; fall back to resolved path
+  }
+  const target = path.resolve(absWorkspace, p);
+  // Check containment against both resolved and real workspace roots
+  const inResolved = target === absWorkspace || target.startsWith(absWorkspace + path.sep);
+  const inReal = target === realWorkspace || target.startsWith(realWorkspace + path.sep);
+  if (!inResolved && !inReal) {
+    throw new Error(`Path escapes workspace: ${p}`);
+  }
+  // If the target's parent exists, verify the real path also stays inside
+  try {
+    const parent = path.dirname(target);
+    const realParent = fs.realpathSync(parent);
+    if (realParent !== realWorkspace && !realParent.startsWith(realWorkspace + path.sep)) {
+      throw new Error(`Path escapes workspace via symlink: ${p}`);
+    }
+  } catch (err: any) {
+    if (err && err.message && err.message.startsWith('Path escapes')) throw err;
+    // parent doesn't exist yet — containment already checked lexically
+  }
+  return target;
 }

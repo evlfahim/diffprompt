@@ -265,9 +265,11 @@ async function main() {
         for (const [p, c] of Object.entries(fileContents)) contents[p] = c;
         const updated = core.applySuggestionToContents(contents, parsed);
         for (const [p, content] of Object.entries(updated)) {
-          const target = path.resolve(workspace, p);
-          if (!target.startsWith(workspace + path.sep) && target !== workspace) {
-            console.error(`Refusing to write outside workspace: ${p}`);
+          let target;
+          try {
+            target = core.resolveWorkspacePath(workspace, p);
+          } catch (err) {
+            console.error(`Refusing to write outside workspace: ${p} (${err.message})`);
             process.exit(1);
           }
           fs.mkdirSync(path.dirname(target), { recursive: true });

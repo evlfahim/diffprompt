@@ -17,6 +17,7 @@ import {
   parseSuggestion,
   validateSuggestion,
   applySuggestionToContents,
+  resolveWorkspacePath,
   type GeneratedPrompt,
   type StoredPromptResponse,
 } from './diffprompt-core';
@@ -405,6 +406,17 @@ async function applySuggestionCommand(statusBar: StatusBarManager): Promise<void
   }
   if (validation.warnings.length > 0) {
     vscode.window.showWarningMessage(`DiffPrompt: ${validation.warnings.join('; ')}`);
+  }
+
+  // Constrain every edit path to the workspace before reading or writing
+  for (const edit of parsed.edits) {
+    try {
+      resolveWorkspacePath(workspaceFolder.uri.fsPath, edit.path);
+    } catch (err: any) {
+      statusBar.setState('error', 'invalid path');
+      vscode.window.showErrorMessage(`DiffPrompt: Refusing to apply — ${err.message ?? err}`);
+      return;
+    }
   }
 
   // Read current contents of target files

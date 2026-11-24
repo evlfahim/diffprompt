@@ -121,3 +121,47 @@ describe('applySuggestionToContents', () => {
     expect(() => applySuggestionToContents({ 'a.ts': 'content' }, parsed)).toThrow();
   });
 });
+
+describe('resolveWorkspacePath', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const { resolveWorkspacePath } = require('../diffprompt-core/applySuggestion');
+
+  let ws: string;
+  beforeEach(() => {
+    ws = fs.mkdtempSync(path.join(os.tmpdir(), 'dp-ws-'));
+  });
+  afterEach(() => {
+    fs.rmSync(ws, { recursive: true, force: true });
+  });
+
+  it('resolves a normal relative path', () => {
+    const t = resolveWorkspacePath(ws, 'src/a.ts');
+    expect(t).toBe(path.join(ws, 'src', 'a.ts'));
+  });
+
+  it('rejects absolute paths', () => {
+    expect(() => resolveWorkspacePath(ws, '/etc/passwd')).toThrow(/relative/);
+    expect(() => resolveWorkspacePath(ws, 'C:\\\\evil.ts')).toThrow(/relative/);
+  });
+
+  it('rejects parent traversal', () => {
+    expect(() => resolveWorkspacePath(ws, '../evil.ts')).toThrow(/\.\./);
+    expect(() => resolveWorkspacePath(ws, 'a/../../evil.ts')).toThrow(/\.\./);
+  });
+
+  it('rejects empty paths', () => {
+    expect(() => resolveWorkspacePath(ws, '')).toThrow(/empty/);
+  });
+
+  it('rejects symlink escape', () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'dp-out-'));
+    try {
+      fs.symlinkSync(outside, path.join(ws, 'link'));
+      expect(() => resolveWorkspacePath(ws, 'link/evil.ts')).toThrow(/escapes/);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+});

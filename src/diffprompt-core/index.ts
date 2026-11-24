@@ -67,6 +67,7 @@ export {
   validateSuggestion,
   applyEditToContent,
   applySuggestionToContents,
+  resolveWorkspacePath,
   type SuggestionEdit,
   type ParsedSuggestion,
   type ValidationResult,
