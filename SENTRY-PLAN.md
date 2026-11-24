@@ -30,15 +30,17 @@ VSCode Extension with core logic isolated in `diffprompt-core` package; exposes 
 ## Steps
 - [x] 1. Scaffold VSCode extension with TypeScript, configure build pipeline, and verify hello-world activation.
 - [x] 2. Implement `diffprompt-core` package with git diff parser and semantic diff utility using `diff-match-patch` and local embeddings.
-- [ ] 3. Create prompt generator module that extracts file context, diffs, and generates structured LLM prompts using a local template engine.
-- [ ] 4. Integrate local LLM client wrapper to execute prompts via Ollama/llama.cpp without external APIs.
-- [ ] 5. Build SQLite-based tracker to store prompt/response pairs linked to git hashes and file paths.
-- [ ] 6. Develop "Apply Suggestion" command that parses AI response, validates code structure, and applies changes via VSCode `WorkspaceEdit`.
-- [ ] 7. Implement VSCode UI: Status bar indicator, Quick Pick menu for prompt history, and inline diff view for suggestions.
-- [ ] 8. Connect UI to core logic, add command palette entries, and handle error states gracefully.
-- [ ] 9. Add configuration system for model selection, system prompt overrides, and storage path.
-- [ ] 10. Write unit tests for diff parsing, prompt generation, and tracker using `jest`.
-- [ ] 11. Create integration test script that simulates a git diff, generates a prompt, calls mock LLM, and verifies apply logic.
-- [ ] 12. Package extension into `.vsix`, verify installation in a fresh VSCode instance.
-- [ ] 13. Write comprehensive README with usage examples, configuration docs, and troubleshooting.
-- [ ] 14. Document plugin architecture, export `diffprompt-core` API, and provide instructions for CLI usage or third-party integrations.
+- [ ] 3. Implement the `extractFileContext` function in `promptGenerator.ts` to read file contents from the workspace and attach them to the diff structure.
+- [ ] 4. Implement the `generateStructuredPrompt` function using the local template engine to combine diffs and file context into a final prompt string.
+- [ ] 5. Add unit tests for `extractFileContext` and `generateStructuredPrompt` to verify file reading and template rendering logic.
+- [ ] 6. Integrate local LLM client wrapper to execute prompts via Ollama/llama.cpp without external APIs.
+- [ ] 7. Build SQLite-based tracker to store prompt/response pairs linked to git hashes and file paths.
+- [ ] 8. Develop "Apply Suggestion" command that parses AI response, validates code structure, and applies changes via VSCode `WorkspaceEdit`.
+- [ ] 9. Implement VSCode UI: Status bar indicator, Quick Pick menu for prompt history, and inline diff view for suggestions.
+- [ ] 10. Connect UI to core logic, add command palette entries, and handle error states gracefully.
+- [ ] 11. Add configuration system for model selection, system prompt overrides, and storage path.
+- [ ] 12. Write unit tests for diff parsing, prompt generation, and tracker using `jest`.
+- [ ] 13. Create integration test script that simulates a git diff, generates a prompt, calls mock LLM, and verifies apply logic.
+- [ ] 14. Package extension into `.vsix`, verify installation in a fresh VSCode instance.
+- [ ] 15. Write comprehensive README with usage examples, configuration docs, and troubleshooting.
+- [ ] 16. Document plugin architecture, export `diffprompt-core` API, and provide instructions for CLI usage or third-party integrations.
