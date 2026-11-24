@@ -3,33 +3,49 @@ import {
   parseSuggestion,
   validateSuggestion,
   applySuggestionToContents,
+  PromptTracker,
 } from './diffprompt-core';
+import { StatusBarManager } from './ui/statusBar';
+import { showHistoryQuickPick, showHistoryEntry } from './ui/historyQuickPick';
+import { showDiffPreview, confirmDiffPreview } from './ui/diffView';
 
 export function activate(context: vscode.ExtensionContext) {
 	console.log('DiffPrompt is now active!');
+
+	const tracker = new PromptTracker({ inMemory: true });
+
+	const statusBar = new StatusBarManager(() => {
+		void showHistoryCommand();
+	});
+	context.subscriptions.push(statusBar);
 
 	// Register hello world command
 	const helloWorldDisposable = vscode.commands.registerCommand('diffprompt.helloWorld', () => {
 		vscode.window.showInformationMessage('Hello from DiffPrompt! 🚀');
 	});
-
 	context.subscriptions.push(helloWorldDisposable);
 
 	// Register generate prompt command (placeholder)
 	const generatePromptDisposable = vscode.commands.registerCommand('diffprompt.generatePrompt', async () => {
-		vscode.window.showInformationMessage('Generate Prompt from Diff - coming soon!');
+		statusBar.setState('active', 'generating prompt');
+		try {
+			vscode.window.showInformationMessage('Generate Prompt from Diff - coming soon!');
+			statusBar.setState('success', 'prompt generated');
+		} finally {
+			setTimeout(() => statusBar.setState('idle'), 2000);
+		}
 	});
 	context.subscriptions.push(generatePromptDisposable);
 
 	// Register apply suggestion command
 	const applySuggestionDisposable = vscode.commands.registerCommand('diffprompt.applySuggestion', async () => {
-		await applySuggestionCommand();
+		await applySuggestionCommand(statusBar);
 	});
 	context.subscriptions.push(applySuggestionDisposable);
 
-	// Register show history command (placeholder)
+	// Register show history command
 	const showHistoryDisposable = vscode.commands.registerCommand('diffprompt.showHistory', async () => {
-		vscode.window.showInformationMessage('Show Prompt History - coming soon!');
+		await showHistoryCommand();
 	});
 	context.subscriptions.push(showHistoryDisposable);
 
@@ -53,12 +69,20 @@ export function activate(context: vscode.ExtensionContext) {
 
 	// Show welcome message
 	vscode.window.showInformationMessage('Welcome to DiffPrompt! Use Ctrl+Shift+P and search for "DiffPrompt" to get started.');
+
+	async function showHistoryCommand(): Promise<void> {
+		const entry = await showHistoryQuickPick({ tracker });
+		if (entry) {
+			await showHistoryEntry(entry);
+		}
+	}
 }
 
-async function applySuggestionCommand(): Promise<void> {
+async function applySuggestionCommand(statusBar: StatusBarManager): Promise<void> {
 	const editor = vscode.window.activeTextEditor;
 	const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
 	if (!workspaceFolder) {
+		statusBar.setState('error', 'no workspace');
 		vscode.window.showErrorMessage('DiffPrompt: No workspace folder open.');
 		return;
 	}
@@ -80,6 +104,7 @@ async function applySuggestionCommand(): Promise<void> {
 	const validation = validateSuggestion(parsed);
 
 	if (validation.errors.length > 0) {
+		statusBar.setState('error', 'invalid suggestion');
 		vscode.window.showErrorMessage(`DiffPrompt: Invalid suggestion — ${validation.errors.join('; ')}`);
 		return;
 	}
@@ -103,8 +128,18 @@ async function applySuggestionCommand(): Promise<void> {
 	try {
 		updated = applySuggestionToContents(contents, parsed);
 	} catch (err: any) {
+		statusBar.setState('error', 'apply failed');
 		vscode.window.showErrorMessage(`DiffPrompt: ${err.message ?? err}`);
 		return;
+	}
+
+	// Show inline diff preview for each file and confirm
+	for (const [path, newContent] of Object.entries(updated)) {
+		const oldContent = contents[path] ?? '';
+		const confirmed = await confirmDiffPreview({ path, oldContent, newContent });
+		if (!confirmed) {
+			return;
+		}
 	}
 
 	// Build WorkspaceEdit
@@ -113,9 +148,7 @@ async function applySuggestionCommand(): Promise<void> {
 		const uri = vscode.Uri.joinPath(workspaceFolder.uri, path);
 		const old = contents[path];
 		if (old === undefined) {
-			// New file: create via WorkspaceEdit with empty old text
-			// WorkspaceEdit cannot create files directly; use fs.writeFile instead
-			continue;
+			continue; // new file — written directly below
 		}
 		let oldDoc: vscode.TextDocument | undefined;
 		try {
@@ -132,17 +165,9 @@ async function applySuggestionCommand(): Promise<void> {
 		}
 	}
 
-	const confirm = await vscode.window.showInformationMessage(
-		`DiffPrompt: Apply ${parsed.edits.length} edit(s)?`,
-		{ modal: true },
-		'Apply'
-	);
-	if (confirm !== 'Apply') {
-		return;
-	}
-
 	const applied = await vscode.workspace.applyEdit(edit);
 	if (!applied) {
+		statusBar.setState('error', 'apply failed');
 		vscode.window.showErrorMessage('DiffPrompt: Failed to apply edits.');
 		return;
 	}
@@ -155,6 +180,8 @@ async function applySuggestionCommand(): Promise<void> {
 		}
 	}
 
+	statusBar.setState('success', `applied ${parsed.edits.length} edit(s)`);
+	setTimeout(() => statusBar.setState('idle'), 3000);
 	vscode.window.showInformationMessage(`DiffPrompt: Applied ${parsed.edits.length} edit(s).`);
 }
 
