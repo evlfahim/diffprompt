@@ -5,7 +5,14 @@
  * using a configurable template engine.
  */
 
-import { DiffFile, DiffHunk, DiffLine, GitDiff, parseGitDiff, getDiffSummary } from './gitDiffParser';
+import {
+  DiffFile,
+  DiffHunk,
+  DiffLine,
+  GitDiff,
+  parseGitDiff,
+  getDiffSummary,
+} from './gitDiffParser';
 
 export interface PromptConfig {
   /** System prompt to prepend */
@@ -14,12 +21,14 @@ export interface PromptConfig {
   userPromptTemplate?: string;
   /** Include file content context (true/false) */
   includeFileContext?: boolean;
-  /** Maximum number of lines of context to include per file */
+  /** Maximum number of context lines to include around each change */
   maxContextLines?: number;
   /** Include git commit message if available */
   includeCommitMessage?: boolean;
   /** Include file history (recent changes) */
   includeFileHistory?: boolean;
+  /** Language to use for syntax highlighting in code blocks */
+  language?: string;
 }
 
 export interface GeneratedPrompt {
@@ -39,6 +48,14 @@ export interface GeneratedPrompt {
   diffSummary: string;
 }
 
+/**
+ * File content map: maps file paths to their full content.
+ * Used to provide context around changed lines.
+ */
+export interface FileContentMap {
+  [filePath: string]: string;
+}
+
 const DEFAULT_SYSTEM_PROMPT =
   'You are a helpful coding assistant. Analyze the provided git diff and suggest improvements to the code. Provide your response as a structured diff or code changes that can be applied directly.';
 
@@ -52,12 +69,12 @@ ${DEFAULT_SUMMARY_PLACEHOLDER}
 ## Changes
 {{diffs}}
 
-{{#if fileContext}}
+{{#if includeFileContext}}
 ## File Context
 {{fileContext}}
 {{/if}}
 
-{{#if commitMessage}}
+{{#if includeCommitMessage}}
 ## Commit Message
 {{commitMessage}}
 {{/if}}
@@ -66,11 +83,17 @@ Please analyze these changes and suggest improvements, bug fixes, or refactoring
 
 /**
  * Generate a structured LLM prompt from a git diff.
+ *
+ * @param rawDiff - Raw git diff output string
+ * @param config - Configuration options for prompt generation
+ * @param commitMessage - Optional git commit message to include
+ * @param fileContents - Optional map of file paths to their full content for context
  */
 export function generatePrompt(
   rawDiff: string,
   config: PromptConfig = {},
-  commitMessage?: string
+  commitMessage?: string,
+  fileContents?: FileContentMap
 ): GeneratedPrompt {
   const {
     systemPrompt = DEFAULT_SYSTEM_PROMPT,
@@ -79,6 +102,7 @@ export function generatePrompt(
     maxContextLines = 50,
     includeCommitMessage = false,
     includeFileHistory = false,
+    language = 'typescript',
   } = config;
 
   // Build resolved config with defaults applied
@@ -89,18 +113,23 @@ export function generatePrompt(
     maxContextLines,
     includeCommitMessage,
     includeFileHistory,
+    language,
   };
 
   const gitDiff = parseGitDiff(rawDiff);
   const diffSummary = getDiffSummary(gitDiff);
 
   // Build the diffs section
-  const diffsSection = buildDiffsSection(gitDiff);
+  const diffsSection = buildDiffsSection(gitDiff, language);
 
   // Build the file context section
   let fileContextSection = '';
   if (includeFileContext) {
-    fileContextSection = buildFileContextSection(gitDiff, maxContextLines);
+    fileContextSection = buildFileContextSection(
+      gitDiff,
+      fileContents,
+      maxContextLines
+    );
   }
 
   // Build the commit message section
@@ -114,6 +143,8 @@ export function generatePrompt(
     diffs: diffsSection,
     fileContext: fileContextSection,
     commitMessage: commitMessageSection,
+    includeFileContext: includeFileContext ? 'true' : undefined,
+    includeCommitMessage: includeCommitMessage ? 'true' : undefined,
   });
 
   const prompt = `${systemPrompt}\n\n---\n\n${userPrompt}`;
@@ -132,11 +163,16 @@ export function generatePrompt(
 /**
  * Build a formatted section showing all diffs with context.
  */
-function buildDiffsSection(gitDiff: GitDiff): string {
+function buildDiffsSection(
+  gitDiff: GitDiff,
+  language: string = 'typescript'
+): string {
   const sections: string[] = [];
 
   for (const file of gitDiff.files) {
-    const path = file.isRenamed ? `${file.oldPath} → ${file.newPath}` : file.oldPath;
+    const path = file.isRenamed
+      ? `${file.oldPath} → ${file.newPath}`
+      : file.oldPath;
     sections.push(`### ${path}`);
     sections.push('');
 
@@ -147,7 +183,7 @@ function buildDiffsSection(gitDiff: GitDiff): string {
     }
 
     for (const hunk of file.hunks) {
-      sections.push(`\`\`\`${path}`);
+      sections.push(`\`\`\`${language}`);
       sections.push(hunk.header);
 
       for (const line of hunk.lines) {
@@ -169,10 +205,12 @@ function buildDiffsSection(gitDiff: GitDiff): string {
 }
 
 /**
- * Build a file context section showing recent file content around changed lines.
+ * Build a file context section showing file content around changed lines.
+ * Uses the provided file content map to extract relevant context.
  */
 function buildFileContextSection(
   gitDiff: GitDiff,
+  fileContents: FileContentMap | undefined,
   maxContextLines: number
 ): string {
   const sections: string[] = [];
@@ -180,11 +218,26 @@ function buildFileContextSection(
   for (const file of gitDiff.files) {
     if (file.isBinary || file.hunks.length === 0) continue;
 
-    const path = file.isRenamed ? `${file.oldPath} → ${file.newPath}` : file.oldPath;
-    sections.push(`### ${path}`);
-    sections.push('');
+    const path = file.isRenamed
+      ? `${file.oldPath} → ${file.newPath}`
+      : file.oldPath;
 
-    // Collect all line numbers that have changes
+    // Try to get content for both old and new paths
+    const content = fileContents
+      ? fileContents[file.oldPath] ?? fileContents[file.newPath] ?? ''
+      : '';
+
+    if (!content) {
+      sections.push(`### ${path}`);
+      sections.push('');
+      sections.push('> No file content available for context');
+      sections.push('');
+      continue;
+    }
+
+    const lines = content.split('\n');
+
+    // Collect all line numbers that have changes (1-indexed)
     const changedLines = new Set<number>();
     for (const hunk of file.hunks) {
       for (const line of hunk.lines) {
@@ -194,21 +247,75 @@ function buildFileContextSection(
       }
     }
 
-    // For each changed line, show context
-    for (const lineNum of changedLines) {
-      const startLine = Math.max(1, lineNum - Math.floor(maxContextLines / 2));
-      const endLine = lineNum + Math.floor(maxContextLines / 2);
+    if (changedLines.size === 0) continue;
 
-      sections.push(`Lines ${startLine}-${endLine}:`);
+    sections.push(`### ${path}`);
+    sections.push('');
+
+    // Merge overlapping context ranges to avoid duplication
+    const ranges = mergeRanges(
+      Array.from(changedLines).map((lineNum) => {
+        const start = Math.max(
+          1,
+          lineNum - Math.floor(maxContextLines / 2)
+        );
+        const end = Math.min(lines.length, lineNum + Math.floor(maxContextLines / 2));
+        return { start, end };
+      })
+    );
+
+    for (const range of ranges) {
+      sections.push(`Lines ${range.start}-${range.end}:`);
       sections.push('');
       sections.push('```');
-      sections.push(`// Context around line ${lineNum}`);
+
+      for (let i = range.start - 1; i < range.end; i++) {
+        const lineNum = i + 1;
+        const lineContent = lines[i] ?? '';
+
+        // Highlight changed lines
+        if (changedLines.has(lineNum)) {
+          sections.push(`> ${lineNum}: ${lineContent}`);
+        } else {
+          sections.push(`  ${lineNum}: ${lineContent}`);
+        }
+      }
+
       sections.push('```');
       sections.push('');
     }
   }
 
   return sections.join('\n');
+}
+
+/**
+ * Merge overlapping or adjacent ranges.
+ */
+function mergeRanges(ranges: { start: number; end: number }[]): {
+  start: number;
+  end: number;
+}[] {
+  if (ranges.length === 0) return [];
+
+  // Sort by start, then by end
+  const sorted = ranges.sort((a, b) => a.start - b.start || a.end - b.end);
+  const merged: { start: number; end: number }[] = [sorted[0]];
+
+  for (let i = 1; i < sorted.length; i++) {
+    const last = merged[merged.length - 1];
+    const current = sorted[i];
+
+    if (current.start <= last.end + 1) {
+      // Overlapping or adjacent — extend
+      last.end = Math.max(last.end, current.end);
+    } else {
+      // Disjoint — add new range
+      merged.push({ start: current.start, end: current.end });
+    }
+  }
+
+  return merged;
 }
 
 /**
@@ -221,14 +328,7 @@ function renderTemplate(
 ): string {
   let result = template;
 
-  // Replace simple variables, using DEFAULT_SUMMARY_PLACEHOLDER for undefined
-  for (const [key, value] of Object.entries(variables)) {
-    const placeholder = `{{${key}}}`;
-    const replacement = value ?? DEFAULT_SUMMARY_PLACEHOLDER;
-    result = result.split(placeholder).join(replacement);
-  }
-
-  // Handle conditional blocks: {{#if name}}...{{/if}}
+  // Handle conditional blocks first: {{#if name}}...{{/if}}
   result = result.replace(
     /\{\{#if\s+(\w+)\}\}([\s\S]*?)\{\{\/if\}\}/g,
     (_, key, body) => {
@@ -236,6 +336,13 @@ function renderTemplate(
       return value ? body : '';
     }
   );
+
+  // Replace simple variables, using DEFAULT_SUMMARY_PLACEHOLDER for undefined
+  for (const [key, value] of Object.entries(variables)) {
+    const placeholder = `{{${key}}}`;
+    const replacement = value ?? DEFAULT_SUMMARY_PLACEHOLDER;
+    result = result.split(placeholder).join(replacement);
+  }
 
   // Replace any remaining {{...}} placeholders with the default
   result = result.replace(/\{\{(\w+)\}\}/g, DEFAULT_SUMMARY_PLACEHOLDER);
@@ -256,15 +363,25 @@ export function generateMinimalPrompt(rawDiff: string): GeneratedPrompt {
 
 /**
  * Generate a detailed prompt with full file context and history.
+ *
+ * @param rawDiff - Raw git diff output string
+ * @param commitMessage - Optional git commit message
+ * @param fileContents - Map of file paths to their full content
  */
 export function generateDetailedPrompt(
   rawDiff: string,
-  commitMessage?: string
+  commitMessage?: string,
+  fileContents?: FileContentMap
 ): GeneratedPrompt {
-  return generatePrompt(rawDiff, {
-    systemPrompt: DEFAULT_SYSTEM_PROMPT,
-    includeFileContext: true,
-    includeCommitMessage: true,
-    maxContextLines: 100,
-  }, commitMessage);
+  return generatePrompt(
+    rawDiff,
+    {
+      systemPrompt: DEFAULT_SYSTEM_PROMPT,
+      includeFileContext: true,
+      includeCommitMessage: true,
+      maxContextLines: 100,
+    },
+    commitMessage,
+    fileContents
+  );
 }

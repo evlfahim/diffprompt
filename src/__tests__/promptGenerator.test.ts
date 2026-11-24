@@ -8,10 +8,10 @@ import {
   generateDetailedPrompt,
   type PromptConfig,
   type GeneratedPrompt,
+  type FileContentMap,
 } from '../diffprompt-core/promptGenerator';
 
-describe('generatePrompt', () => {
-  const sampleDiff = `diff --git a/src/hello.ts b/src/hello.ts
+const sampleDiff = `diff --git a/src/hello.ts b/src/hello.ts
 --- a/src/hello.ts
 +++ b/src/hello.ts
 @@ -1 +1,2 @@
@@ -19,6 +19,7 @@ describe('generatePrompt', () => {
 +console.log("world");
 `;
 
+describe('generatePrompt', () => {
   it('generates a prompt with default config', () => {
     const result = generatePrompt(sampleDiff);
 
@@ -91,6 +92,81 @@ describe('generatePrompt', () => {
     expect(result.config.systemPrompt).toBe('Test system');
     expect(result.config.includeFileContext).toBe(false);
   });
+
+  it('uses custom language for syntax highlighting', () => {
+    const config: PromptConfig = {
+      language: 'python',
+    };
+
+    const result = generatePrompt(sampleDiff, config);
+
+    expect(result.userPrompt).toContain('```python');
+  });
+
+  it('includes file context when fileContents provided', () => {
+    const fileContents: FileContentMap = {
+      'src/hello.ts': 'console.log("hello");\nconsole.log("world");\n',
+    };
+
+    const result = generatePrompt(sampleDiff, {}, undefined, fileContents);
+
+    expect(result.userPrompt).toContain('File Context');
+    expect(result.userPrompt).toContain('src/hello.ts');
+    expect(result.userPrompt).toContain('console.log("hello")');
+  });
+
+  it('shows placeholder when no file content available', () => {
+    const result = generatePrompt(sampleDiff, {}, undefined, {});
+
+    expect(result.userPrompt).toContain('No file content available for context');
+  });
+
+  it('handles renamed files in context', () => {
+    const renamedDiff = `diff --git a/src/old.ts b/src/new.ts
+--- a/src/old.ts
++++ b/src/new.ts
+@@ -1 +1 @@
+-old content
++new content
+`;
+    const fileContents: FileContentMap = {
+      'src/old.ts': 'old content\n',
+      'src/new.ts': 'new content\n',
+    };
+
+    const result = generatePrompt(renamedDiff, {}, undefined, fileContents);
+
+    expect(result.userPrompt).toContain('src/old.ts → src/new.ts');
+  });
+
+  it('handles binary files gracefully', () => {
+    const binaryDiff = `diff --git a/image.png b/image.png
+Binary files a/image.png and b/image.png differ
+`;
+    const result = generatePrompt(binaryDiff);
+
+    expect(result.userPrompt).toContain('Binary file changed');
+  });
+
+  it('handles multiple files in diff', () => {
+    const multiDiff = `diff --git a/src/a.ts b/src/a.ts
+--- a/src/a.ts
++++ b/src/a.ts
+@@ -1 +1 @@
+-old a
++new a
+diff --git a/src/b.ts b/src/b.ts
+--- a/src/b.ts
++++ b/src/b.ts
+@@ -1 +1 @@
+-old b
++new b
+`;
+    const result = generatePrompt(multiDiff);
+
+    expect(result.userPrompt).toContain('src/a.ts');
+    expect(result.userPrompt).toContain('src/b.ts');
+  });
 });
 
 describe('generateMinimalPrompt', () => {
@@ -126,6 +202,25 @@ describe('generateDetailedPrompt', () => {
     expect(result.userPrompt).toContain('Commit Message');
     expect(result.userPrompt).toContain('Add logging');
   });
+
+  it('generates detailed prompt with file content', () => {
+    const sampleDiff = `diff --git a/src/test.ts b/src/test.ts
+--- a/src/test.ts
++++ b/src/test.ts
+@@ -1 +1,2 @@
+ console.log("test");
++console.log("added");
+`;
+    const fileContents: FileContentMap = {
+      'src/test.ts': 'console.log("test");\nconsole.log("added");\n',
+    };
+
+    const result = generateDetailedPrompt(sampleDiff, 'Add logging', fileContents);
+
+    expect(result.userPrompt).toContain('File Context');
+    expect(result.userPrompt).toContain('console.log("test")');
+    expect(result.userPrompt).toContain('console.log("added")');
+  });
 });
 
 describe('template rendering', () => {
@@ -150,7 +245,7 @@ describe('template rendering', () => {
 
   it('handles conditional blocks', () => {
     const config: PromptConfig = {
-      userPromptTemplate: 'Before{{#if fileContext}}[context]{{/if}}After',
+      userPromptTemplate: 'Before{{#if includeFileContext}}[context]{{/if}}After',
       includeFileContext: true,
     };
 
@@ -166,5 +261,217 @@ describe('template rendering', () => {
     );
 
     expect(result.userPrompt).toContain('[context]');
+  });
+
+  it('hides conditional block when false', () => {
+    const config: PromptConfig = {
+      userPromptTemplate: 'Before{{#if includeFileContext}}[context]{{/if}}After',
+      includeFileContext: false,
+    };
+
+    const result = generatePrompt(
+      `diff --git a/src/test.ts b/src/test.ts
+--- a/src/test.ts
++++ b/src/test.ts
+@@ -1 +1 @@
+-old
++new
+`,
+      config
+    );
+
+    expect(result.userPrompt).toContain('Before');
+    expect(result.userPrompt).toContain('After');
+    expect(result.userPrompt).not.toContain('[context]');
+  });
+
+  it('renders custom template with all variables', () => {
+    const config: PromptConfig = {
+      userPromptTemplate:
+        '# Analysis\n\n## Summary\n{{diffs}}\n\n{{#if includeFileContext}}## Context\n{{fileContext}}\n{{/if}}',
+      includeFileContext: true,
+    };
+
+    const fileContents: FileContentMap = {
+      'src/test.ts': 'line1\nline2\n',
+    };
+
+    const result = generatePrompt(
+      `diff --git a/src/test.ts b/src/test.ts
+--- a/src/test.ts
++++ b/src/test.ts
+@@ -1 +1 @@
+-old
++new
+`,
+      config,
+      undefined,
+      fileContents
+    );
+
+    expect(result.userPrompt).toContain('# Analysis');
+    expect(result.userPrompt).toContain('## Context');
+    expect(result.userPrompt).toContain('line1');
+  });
+});
+
+describe('file context extraction', () => {
+  it('highlights changed lines with > prefix', () => {
+    const fileContents: FileContentMap = {
+      'src/test.ts': 'line 1\nline 2 changed\nline 3\n',
+    };
+
+    const result = generatePrompt(
+      `diff --git a/src/test.ts b/src/test.ts
+--- a/src/test.ts
++++ b/src/test.ts
+@@ -1,3 +1,3 @@
+ line 1
+-line 2
++line 2 changed
+ line 3
+`,
+      {},
+      undefined,
+      fileContents
+    );
+
+    expect(result.userPrompt).toContain('> 2: line 2 changed');
+  });
+
+  it('shows unmodified lines with space prefix', () => {
+    const fileContents: FileContentMap = {
+      'src/test.ts': 'line 1\nline 2\nline 3\n',
+    };
+
+    const result = generatePrompt(
+      `diff --git a/src/test.ts b/src/test.ts
+--- a/src/test.ts
++++ b/src/test.ts
+@@ -1,3 +1,3 @@
+ line 1
+-line 2
++line 2 changed
+ line 3
+`,
+      {},
+      undefined,
+      fileContents
+    );
+
+    expect(result.userPrompt).toContain('  1: line 1');
+    expect(result.userPrompt).toContain('  3: line 3');
+  });
+
+  it('merges overlapping context ranges', () => {
+    const fileContents: FileContentMap = {
+      'src/test.ts':
+        'line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\n',
+    };
+
+    const result = generatePrompt(
+      `diff --git a/src/test.ts b/src/test.ts
+--- a/src/test.ts
++++ b/src/test.ts
+@@ -1,10 +1,10 @@
+ line 1
+-line 2
++modified 2
+ line 3
+ line 4
+ line 5
+ line 6
+ line 7
+ line 8
+ line 9
+-line 10
++modified 10
+`,
+      { maxContextLines: 20 },
+      undefined,
+      fileContents
+    );
+
+    // With maxContextLines=20 and 2 changed lines (2 and 10), ranges should merge
+    // Range for line 2: max(1, 2-10)=1 to min(10, 2+10)=10
+    // Range for line 10: max(1, 10-10)=1 to min(10, 10+10)=10
+    // Both merge into a single range 1-10
+    expect(result.userPrompt).toContain('Lines 1-10:');
+    // Should only have one "Lines X-Y:" block
+    const lineBlocks = result.userPrompt.match(/Lines \d+-\d+:/g);
+    expect(lineBlocks).toHaveLength(1);
+  });
+
+  it('handles file content with no changes in context', () => {
+    const fileContents: FileContentMap = {
+      'src/test.ts': 'line 1\nline 2\nline 3\n',
+    };
+
+    const result = generatePrompt(
+      `diff --git a/src/test.ts b/src/test.ts
+--- a/src/test.ts
++++ b/src/test.ts
+@@ -1 +1 @@
+-old
++new
+`,
+      {},
+      undefined,
+      fileContents
+    );
+
+    // Should still show context for the changed line
+    expect(result.userPrompt).toContain('File Context');
+    expect(result.userPrompt).toContain('src/test.ts');
+  });
+
+  it('handles empty diff', () => {
+    const result = generatePrompt('');
+
+    expect(result).toBeDefined();
+    expect(result.gitDiff.files).toHaveLength(0);
+    expect(result.userPrompt).toContain('Git Diff Analysis Request');
+  });
+
+  it('handles diff with only context lines (no changes)', () => {
+    const result = generatePrompt(
+      `diff --git a/src/test.ts b/src/test.ts
+--- a/src/test.ts
++++ b/src/test.ts
+@@ -1 +1 @@
+ line 1
+`
+    );
+
+    expect(result).toBeDefined();
+    expect(result.gitDiff.files).toHaveLength(1);
+  });
+});
+
+describe('GeneratedPrompt structure', () => {
+  it('prompt contains system and user portions', () => {
+    const result = generatePrompt(sampleDiff);
+
+    expect(result.prompt).toContain(result.systemPrompt);
+    expect(result.prompt).toContain(result.userPrompt);
+    expect(result.prompt).toContain('---');
+  });
+
+  it('config reflects the actual settings used', () => {
+    const config: PromptConfig = {
+      systemPrompt: 'My system',
+      includeFileContext: false,
+      maxContextLines: 25,
+      includeCommitMessage: true,
+      language: 'javascript',
+    };
+
+    const result = generatePrompt(sampleDiff, config);
+
+    expect(result.config.systemPrompt).toBe('My system');
+    expect(result.config.includeFileContext).toBe(false);
+    expect(result.config.maxContextLines).toBe(25);
+    expect(result.config.includeCommitMessage).toBe(true);
+    expect(result.config.language).toBe('javascript');
   });
 });
