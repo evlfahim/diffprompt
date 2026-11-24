@@ -60,3 +60,14 @@ export {
   type StoredPromptResponse,
   type TrackerConfig,
 } from './promptTracker';
+
+// Apply Suggestion
+export {
+  parseSuggestion,
+  validateSuggestion,
+  applyEditToContent,
+  applySuggestionToContents,
+  type SuggestionEdit,
+  type ParsedSuggestion,
+  type ValidationResult,
+} from './applySuggestion';

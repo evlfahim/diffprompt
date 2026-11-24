@@ -35,7 +35,7 @@ VSCode Extension with core logic isolated in `diffprompt-core` package; exposes 
 - [x] 5. Add unit tests for `extractFileContext` and `generateStructuredPrompt` to verify file reading and template rendering logic.
 - [x] 6. Integrate local LLM client wrapper to execute prompts via Ollama/llama.cpp without external APIs.
 - [x] 7. Build SQLite-based tracker to store prompt/response pairs linked to git hashes and file paths.
-- [ ] 8. Develop "Apply Suggestion" command that parses AI response, validates code structure, and applies changes via VSCode `WorkspaceEdit`.
+- [x] 8. Develop "Apply Suggestion" command that parses AI response, validates code structure, and applies changes via VSCode `WorkspaceEdit`.
 - [ ] 9. Implement VSCode UI: Status bar indicator, Quick Pick menu for prompt history, and inline diff view for suggestions.
 - [ ] 10. Connect UI to core logic, add command palette entries, and handle error states gracefully.
 - [ ] 11. Add configuration system for model selection, system prompt overrides, and storage path.
