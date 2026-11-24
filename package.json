@@ -1,0 +1,164 @@
+{
+  "name": "diffprompt",
+  "displayName": "DiffPrompt",
+  "description": "Automates prompt engineering by generating LLM prompts from git diffs, tracking context-response pairs, and applying AI suggestions directly to code.",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onCommand:diffprompt.helloWorld",
+    "onCommand:diffprompt.generatePrompt",
+    "onCommand:diffprompt.applySuggestion",
+    "onCommand:diffprompt.showHistory",
+    "onCommand:diffprompt.exportHistory",
+    "onCommand:diffprompt.importHistory",
+    "onCommand:diffprompt.semanticDiff"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "diffprompt.helloWorld",
+        "title": "Hello World",
+        "description": "Show a hello world message from DiffPrompt"
+      },
+      {
+        "command": "diffprompt.generatePrompt",
+        "title": "Generate Prompt from Diff",
+        "description": "Generate an LLM prompt from the current git diff"
+      },
+      {
+        "command": "diffprompt.applySuggestion",
+        "title": "Apply Suggestion",
+        "description": "Apply an AI suggestion to the current file"
+      },
+      {
+        "command": "diffprompt.showHistory",
+        "title": "Show Prompt History",
+        "description": "Show the history of generated prompts and responses"
+      },
+      {
+        "command": "diffprompt.exportHistory",
+        "title": "Export Prompt History",
+        "description": "Export prompt/response pairs to a JSON file"
+      },
+      {
+        "command": "diffprompt.importHistory",
+        "title": "Import Prompt History",
+        "description": "Import prompt/response pairs from a JSON file"
+      },
+      {
+        "command": "diffprompt.semanticDiff",
+        "title": "Semantic Diff for Prompts",
+        "description": "Compare two prompts semantically to detect behavioral changes"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "diffprompt.helloWorld",
+          "when": "true"
+        },
+        {
+          "command": "diffprompt.generatePrompt",
+          "when": "true"
+        },
+        {
+          "command": "diffprompt.applySuggestion",
+          "when": "true"
+        },
+        {
+          "command": "diffprompt.showHistory",
+          "when": "true"
+        },
+        {
+          "command": "diffprompt.exportHistory",
+          "when": "true"
+        },
+        {
+          "command": "diffprompt.importHistory",
+          "when": "true"
+        },
+        {
+          "command": "diffprompt.semanticDiff",
+          "when": "true"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "DiffPrompt",
+      "properties": {
+        "diffprompt.model": {
+          "type": "string",
+          "default": "llama3",
+          "description": "Default model to use for LLM requests (e.g., llama3, mistral)"
+        },
+        "diffprompt.systemPrompt": {
+          "type": "string",
+          "default": "You are a helpful coding assistant. Analyze the provided git diff and suggest improvements to the code.",
+          "description": "System prompt used for LLM requests"
+        },
+        "diffprompt.storagePath": {
+          "type": "string",
+          "default": "",
+          "description": "Custom path for the SQLite database. Empty string uses VSCode's global storage."
+        },
+        "diffprompt.ollamaUrl": {
+          "type": "string",
+          "default": "http://localhost:11434",
+          "description": "URL of the local Ollama instance"
+        }
+      }
+    },
+    "views": {
+      "diffprompt": [
+        {
+          "id": "diffprompt.historyView",
+          "name": "Prompt History"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "diffprompt",
+          "title": "DiffPrompt",
+          "icon": "$(symbol-class)"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "npm run check-types && node esbuild.js",
+    "watch": "npm-run-all -p watch:*",
+    "watch:esbuild": "node esbuild.js --watch",
+    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
+    "package": "npm run check-types && node esbuild.js --production",
+    "check-types": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "jest --config jest.config.js",
+    "pretest": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@types/node": "20.x",
+    "@types/jest": "^29.5.12",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "eslint": "^8.57.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.2",
+    "esbuild": "^0.20.2",
+    "npm-run-all2": "^6.1.2",
+    "typescript": "^5.4.2"
+  },
+  "dependencies": {
+    "better-sqlite3": "^9.6.0",
+    "diff-match-patch": "^1.0.5"
+  }
+}
