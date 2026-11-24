@@ -40,7 +40,7 @@ VSCode Extension with core logic isolated in `diffprompt-core` package; exposes 
 - [x] 10. Connect UI to core logic, add command palette entries, and handle error states gracefully.
 - [x] 11. Add configuration system for model selection, system prompt overrides, and storage path.
 - [x] 12. Write unit tests for diff parsing, prompt generation, and tracker using `jest`.
-- [ ] 13. Create integration test script that simulates a git diff, generates a prompt, calls mock LLM, and verifies apply logic.
+- [x] 13. Create integration test script that simulates a git diff, generates a prompt, calls mock LLM, and verifies apply logic.
 - [ ] 14. Package extension into `.vsix`, verify installation in a fresh VSCode instance.
 - [ ] 15. Write comprehensive README with usage examples, configuration docs, and troubleshooting.
 - [ ] 16. Document plugin architecture, export `diffprompt-core` API, and provide instructions for CLI usage or third-party integrations.

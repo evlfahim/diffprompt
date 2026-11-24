@@ -188,7 +188,8 @@
     "check-types": "tsc --noEmit",
     "lint": "eslint src",
     "test": "jest --config jest.config.js",
-    "pretest": "npm run compile"
+    "pretest": "npm run compile",
+    "test:integration": "node scripts/integration-test.js"
   },
   "devDependencies": {
     "@types/vscode": "^1.85.0",
