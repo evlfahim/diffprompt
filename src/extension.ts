@@ -21,35 +21,11 @@ import {
   type StoredPromptResponse,
 } from './diffprompt-core';
 import { StatusBarManager } from './ui/statusBar';
+import { getConfig, resolveStoragePath, validateConfig } from './config';
 import { showHistoryQuickPick, showHistoryEntry } from './ui/historyQuickPick';
 import { showDiffPreview, confirmDiffPreview } from './ui/diffView';
 
 const execFileAsync = promisify(execFile);
-
-interface DiffPromptConfig {
-  model: string;
-  systemPrompt: string;
-  storagePath: string;
-  ollamaUrl: string;
-  llamaCppUrl: string;
-  backend: 'ollama' | 'llama-cpp';
-  maxTokens: number;
-  temperature: number;
-}
-
-function getConfig(): DiffPromptConfig {
-  const cfg = vscode.workspace.getConfiguration('diffprompt');
-  return {
-    model: cfg.get<string>('model') ?? 'llama3',
-    systemPrompt: cfg.get<string>('systemPrompt') ?? '',
-    storagePath: cfg.get<string>('storagePath') ?? '',
-    ollamaUrl: cfg.get<string>('ollamaUrl') ?? 'http://localhost:11434',
-    llamaCppUrl: cfg.get<string>('llamaCppUrl') ?? 'http://localhost:8080',
-    backend: (cfg.get<string>('backend') as 'ollama' | 'llama-cpp') ?? 'ollama',
-    maxTokens: cfg.get<number>('maxTokens') ?? 2048,
-    temperature: cfg.get<number>('temperature') ?? 0.7,
-  };
-}
 
 function getWorkspaceFolder(): vscode.WorkspaceFolder | undefined {
   return vscode.workspace.workspaceFolders?.[0];
@@ -87,16 +63,7 @@ async function getGitDiff(cwd: string): Promise<string> {
 
 function createTracker(context: vscode.ExtensionContext): PromptTracker {
   const cfg = getConfig();
-  let dbPath: string | undefined;
-  if (cfg.storagePath) {
-    dbPath = path.isAbsolute(cfg.storagePath)
-      ? cfg.storagePath
-      : path.join(context.globalStorageUri?.fsPath ?? '', cfg.storagePath);
-  } else {
-    dbPath = context.globalStorageUri
-      ? path.join(context.globalStorageUri.fsPath, 'diffprompt.db')
-      : undefined;
-  }
+  const dbPath = resolveStoragePath(cfg, context.globalStorageUri);
   if (dbPath) {
     try {
       fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -110,6 +77,24 @@ export function activate(context: vscode.ExtensionContext) {
 
   const tracker = createTracker(context);
   context.subscriptions.push({ dispose: () => tracker.close() });
+
+  // Validate configuration on activation and on change
+  const issues = validateConfig(getConfig());
+  if (issues.length > 0) {
+    vscode.window.showWarningMessage(
+      `DiffPrompt: Configuration issues — ${issues.map(i => `${i.key}: ${i.message}`).join('; ')}`
+    );
+  }
+  context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(e => {
+    if (e.affectsConfiguration('diffprompt')) {
+      const newIssues = validateConfig(getConfig());
+      if (newIssues.length > 0) {
+        vscode.window.showWarningMessage(
+          `DiffPrompt: Configuration issues — ${newIssues.map(i => `${i.key}: ${i.message}`).join('; ')}`
+        );
+      }
+    }
+  }));
 
   const statusBar = new StatusBarManager(() => {
     void showHistoryCommand();
@@ -196,7 +181,8 @@ async function generatePromptCommand(
 
     const prompt = generateStructuredPrompt(rawDiff, fileContents, {
       systemPrompt: cfg.systemPrompt || undefined,
-      includeFileContext: true,
+      includeFileContext: cfg.includeFileContext,
+      maxContextLines: cfg.maxContextLines,
     });
 
     // Store pending entry
@@ -259,7 +245,8 @@ async function runPromptCommand(statusBar: StatusBarManager, tracker: PromptTrac
     const fileContents = extractFileContext(gitDiff, workspaceFolder.uri.fsPath);
     const prompt = generateStructuredPrompt(rawDiff, fileContents, {
       systemPrompt: cfg.systemPrompt || undefined,
-      includeFileContext: true,
+      includeFileContext: cfg.includeFileContext,
+      maxContextLines: cfg.maxContextLines,
     });
 
     const client = cfg.backend === 'llama-cpp'

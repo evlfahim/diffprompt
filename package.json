@@ -145,6 +145,18 @@
           "type": "number",
           "default": 0.7,
           "description": "Sampling temperature"
+        },
+        "diffprompt.includeFileContext": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include file content context in generated prompts"
+        },
+        "diffprompt.maxContextLines": {
+          "type": "number",
+          "default": 50,
+          "minimum": 0,
+          "maximum": 500,
+          "description": "Maximum context lines to include per change hunk"
         }
       }
     },
