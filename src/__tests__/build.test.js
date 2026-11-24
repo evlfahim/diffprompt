@@ -3,7 +3,7 @@ const path = require('path');
 
 describe('DiffPrompt build output', () => {
   it('should have compiled extension.js', () => {
-    const extPath = path.join(__dirname, '..', 'extension.js');
+    const extPath = path.join(__dirname, '..', '..', 'out', 'extension.js');
     expect(fs.existsSync(extPath)).toBe(true);
     const content = fs.readFileSync(extPath, 'utf-8');
     expect(content.length).toBeGreaterThan(100);
@@ -12,7 +12,7 @@ describe('DiffPrompt build output', () => {
   });
 
   it('should have a source map', () => {
-    const mapPath = path.join(__dirname, '..', 'extension.js.map');
+    const mapPath = path.join(__dirname, '..', '..', 'out', 'extension.js.map');
     expect(fs.existsSync(mapPath)).toBe(true);
   });
 
