@@ -1,0 +1,51 @@
+/**
+ * DiffPrompt Core
+ *
+ * Core library for DiffPrompt: git diff parsing, prompt generation,
+ * semantic diff, local LLM client, and prompt/response tracking.
+ */
+
+// Git Diff Parser
+export {
+  parseGitDiff,
+  extractFileDiff,
+  getDiffSummary,
+  type DiffLine,
+  type DiffHunk,
+  type DiffFile,
+  type GitDiff,
+} from './gitDiffParser';
+
+// Prompt Generator
+export {
+  generatePrompt,
+  generateMinimalPrompt,
+  generateDetailedPrompt,
+  type PromptConfig,
+  type GeneratedPrompt,
+} from './promptGenerator';
+
+// Semantic Diff
+export {
+  computeSemanticDiff,
+  describeSemanticDiff,
+  computeEditDistance,
+  type SemanticDiffResult,
+} from './semanticDiff';
+
+// LLM Client
+export {
+  LlmClient,
+  createLlmClient,
+  type LlmResponse,
+  type LlmStreamChunk,
+  type LlmClientConfig,
+} from './llmClient';
+
+// Prompt Tracker
+export {
+  PromptTracker,
+  createTracker,
+  type StoredPromptResponse,
+  type TrackerConfig,
+} from './promptTracker';
