@@ -192,20 +192,29 @@
     "test:integration": "node scripts/integration-test.js"
   },
   "devDependencies": {
-    "@types/vscode": "^1.85.0",
-    "@types/node": "20.x",
+    "@electron/rebuild": "^4.2.1",
     "@types/jest": "^29.5.12",
+    "@types/node": "20.x",
+    "@types/vscode": "^1.85.0",
     "@typescript-eslint/eslint-plugin": "^7.0.0",
     "@typescript-eslint/parser": "^7.0.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.20.2",
     "eslint": "^8.57.0",
     "jest": "^29.7.0",
-    "ts-jest": "^29.1.2",
-    "esbuild": "^0.20.2",
     "npm-run-all2": "^6.1.2",
+    "ts-jest": "^29.1.2",
     "typescript": "^5.4.2"
   },
   "dependencies": {
-    "better-sqlite3": "^9.6.0",
+    "better-sqlite3": "^13.2.0",
     "diff-match-patch": "^1.0.5"
-  }
+  },
+  "publisher": "diffprompt",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/diffprompt/diffprompt.git"
+  },
+  "license": "MIT"
 }

@@ -30,3 +30,4 @@ __pycache__/
 !.env.example
 .DS_Store
 .integration-core.cjs
+.vscode-test/

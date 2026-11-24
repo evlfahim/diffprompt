@@ -8,7 +8,7 @@ const watch = args.includes("--watch");
 const buildOptions = {
   entryPoints: ["src/extension.ts"],
   bundle: true,
-  external: ["vscode"],
+  external: ["vscode", "better-sqlite3"],
   platform: "node",
   outfile: "out/extension.js",
   format: "cjs",
